@@ -10,6 +10,11 @@ def test_intent_confirmation_ranking_and_legacy_data(tmp_path, monkeypatch):
     client, db = make_client(tmp_path, monkeypatch)
     sentence = "我做过 SQL 用户留存分析，想知道增长产品实习生每天怎么排需求。"
     with client:
+        draft = client.post("/api/talk/preview-intro", json={"text":sentence})
+        assert draft.status_code == 200 and "SQL" in draft.json()["profile"]["experience"]
+        assert client.post("/api/me/parse-intro", json={"text":sentence}).status_code == 401
+        assert client.post("/api/me/onboard", json={"intro":sentence,"content_confirmed":True}).status_code == 401
+        assert client.get("/api/me").status_code == 401
         login_verified(client, "seeker@example.com")
         parsed = client.post("/api/me/parse-intro", json={"text": sentence}).json()["profile"]
         assert "SQL" in parsed["experience"] and "增长" not in parsed["experience"]

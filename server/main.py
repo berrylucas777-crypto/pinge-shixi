@@ -1111,8 +1111,10 @@ def delete_me(request: Request, response: Response, user: dict = Depends(current
     return {"ok": True}
 
 
-@app.post("/api/me/parse-intro")
-def parse_intro(body: IntroBody, user: dict = Depends(current_user)):
+@app.post("/api/me/parse-intro", dependencies=[Depends(current_user)])
+@app.post("/api/talk/preview-intro")
+def parse_intro(body: IntroBody):
+    """Preview the two fields without creating an account or saving the introduction."""
     text = body.text.strip()
     if len(text) < 2:
         raise HTTPException(400, "先写一句你做过什么，或想问什么")
@@ -1379,7 +1381,7 @@ def approve_pinpin_order(order_id: int, admin: dict = Depends(payment_admin)):
 
 @app.get("/")
 def index():
-    return FileResponse(ROOT / "index.html")
+    return FileResponse(ROOT / "index.html", headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/about", include_in_schema=False)

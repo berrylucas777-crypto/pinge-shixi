@@ -197,6 +197,8 @@ def main():
         "        return exc.code\n"
         "base = 'https://shixi.seu-link.fit'\n"
         "assert 'id=\"findPeopleForm\"' in home and 'id=\"talksView\"' in home, 'exchange UI missing'\n"
+        "assert 'id=\"browseFilters\"' in home and 'id=\"guidesSection\"' in home, 'browse-first UI missing'\n"
+        "assert status(base + '/api/talk/reading') == 200, 'public reading feed unavailable'\n"
         "assert status(base + '/api/talk/topics') == 200, 'public topics unavailable'\n"
         "assert status(base + '/api/talk/mine') == 401, 'exchange inbox not protected'\n"
         "assert status(base + '/api/jobs') == 200, 'guest jobs unavailable'\n"

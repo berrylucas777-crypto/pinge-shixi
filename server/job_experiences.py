@@ -2,10 +2,11 @@
 from datetime import datetime
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from .db import connect
+from .intent import infer_tags
 
 
 class ExperienceBody(BaseModel):
@@ -37,6 +38,31 @@ def _public(row):
 
 def create_router(current_user, data_admin, rate_limit):
     router = APIRouter()
+
+    @router.get('/api/talk/reading')
+    def browse_reading(q: str = Query(default='', max_length=600)):
+        question = q.strip().lower()
+        terms = list(dict.fromkeys([question, *(tag.lower() for tag in infer_tags(question))])) if question else []
+        condition = ' AND (' + ' OR '.join(
+            "instr(lower(company || ' ' || category || ' ' || role_title || ' ' || body), ?) > 0" for _ in terms
+        ) + ')' if terms else ''
+        with connect() as conn:
+            notes = conn.execute(
+                "SELECT id,company,category,role_title,year,body FROM job_experiences WHERE status='published'" +
+                condition + " ORDER BY year DESC,id DESC LIMIT 24", terms
+            ).fetchall()
+            # Give different directions room in the small home-page selection.
+            jobs = [] if question else conn.execute("""
+                WITH ranked AS (
+                    SELECT id,company,title,category,location,updated_at,
+                           location LIKE '中国大陆%' AS domestic,
+                           row_number() OVER (PARTITION BY category ORDER BY location LIKE '中国大陆%' DESC,updated_at DESC,id) AS position
+                    FROM jobs WHERE active=1
+                )
+                SELECT id,company,title,category,location FROM ranked
+                ORDER BY domestic DESC,position,updated_at DESC,id LIMIT 3
+            """).fetchall()
+        return {'notes': [dict(row) for row in notes], 'jobs': [dict(row) for row in jobs]}
 
     @router.get('/api/jobs/{job_id}/experiences')
     def experiences(job_id: str):

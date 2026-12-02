@@ -17,7 +17,6 @@
   let destination = firstView, pendingAction = null, loaded = false, busy = false;
   let returnFocusId = null, scrollLock = null;
   let pendingExperience = null;
-  let restoreDetailAfterLogin = false;
   const experienceDrafts = new Map();
   const sharedJob = new URLSearchParams(location.search).get('job');
   let sharedOpened = false;
@@ -87,16 +86,15 @@
       const key = button.dataset.stage;
       const count = personal.filter(j=>key==='all' ? j.saved || j.stage!=='none' : key==='saved' ? j.saved : j.stage===key).length;
       const label = key==='all' ? '全部' : key==='saved' ? '已收藏' : stages[key];
-      button.textContent = `${label} ${count}`;
+      button.textContent = me?.user ? `${label} ${count}` : label;
       button.setAttribute('aria-pressed', String(stage===key));
     });
-    document.querySelector('#jobResultCount').textContent = `${rows.length} 个${tracking ? '我的机会' : '实习机会'}`;
+    document.querySelector('#jobResultCount').textContent = tracking && !me?.user ? '收藏与投递进展' : `${rows.length} 个${tracking ? '我的机会' : '实习机会'}`;
     list.setAttribute('aria-busy','false');
     if (!rows.length) {
       closeDetail();
-      const loggedOut = tracking && !me?.user;
-      list.innerHTML = `<div class="jobs-empty">${icon(loggedOut ? 'bookmark' : 'search')}<h2>${loggedOut ? '把心动的机会留下来' : tracking ? '这里还没有机会' : '暂时没有符合条件的岗位'}</h2><p>${loggedOut ? '登录后，你的收藏和投递进展会保存在这里。' : !jobs.length && !tracking ? '岗位库还在更新，请稍后再来看看。' : '试试其他方向或地区，看看新的可能。'}</p><button id="jobsEmptyAction">${loggedOut ? '登录 / 注册' : '浏览全部机会'}</button></div>`;
-      document.querySelector('#jobsEmptyAction').onclick = () => loggedOut ? login() : reset();
+      list.innerHTML = `<div class="jobs-empty">${icon(tracking ? 'bookmark' : 'search')}<h2>${tracking ? '收藏的岗位会放在这里' : '暂时没有符合条件的岗位'}</h2><p>${tracking ? '在岗位详情点收藏，就能在这里记录投递进展。' : !jobs.length ? '岗位库还在更新，请稍后再来看看。' : '试试其他方向或地区。'}</p><button id="jobsEmptyAction">浏览全部机会</button></div>`;
+      document.querySelector('#jobsEmptyAction').onclick = reset;
       selected = null;
       detail.innerHTML = `<div class="detail-placeholder">${icon('briefcase-business')}<h2>给下一步，留一点可能</h2><p>选中一个岗位，在这里查看完整信息。</p></div>`;
       icons(); return;
@@ -180,37 +178,30 @@
             else form.elements[key].value = value;
           }
         }
-        editor.open = Boolean(draft.open && me?.user);
+        editor.open = Boolean(draft.open);
       }
       const captureDraft = () => experienceDrafts.set(j.id, {
         role_title: form.elements.role_title.value, year: form.elements.year.value,
         body: form.elements.body.value, confirmed: form.elements.confirmed.checked, open: editor.open
       });
       form.addEventListener('input', captureDraft);
-      editor.addEventListener('toggle', captureDraft);
-      editor.querySelector('summary').onclick = event => {
-        if (me?.user) return;
+      editor.addEventListener('toggle', () => { if (editor.isConnected) captureDraft(); });
+      form.onsubmit = event => {
         event.preventDefault();
-        experienceDrafts.set(j.id, {open:true});
-        pendingExperience = j.id;
-        login();
-      };
-      form.onsubmit = async event => {
-        event.preventDefault();
-        const button = form.querySelector('button[type=submit]');
-        button.disabled = true;
-        try {
-          await api('/api/jobs/' + encodeURIComponent(j.id) + '/experiences', {method:'POST', body:JSON.stringify({
-            role_title: form.elements.role_title.value, year:Number(form.elements.year.value),
-            body:form.elements.body.value, confirmed:form.elements.confirmed.checked
-          })});
-          experienceDrafts.delete(j.id);
-          await loadExperiences(j);
-          showToast('已提交审核，暂未公开');
-        } catch (error) {
-          region.querySelector('.experience-feedback').textContent = error.message;
-          button.disabled = false;
-        }
+        captureDraft();
+        const payload = {role_title:form.elements.role_title.value, year:Number(form.elements.year.value),
+          body:form.elements.body.value, confirmed:form.elements.confirmed.checked};
+        performJobWrite('验证邮箱后提交这段经历，审核通过后匿名展示。', async () => {
+          const button = form.querySelector('button[type=submit]');
+          button.disabled = true;
+          try {
+            await api('/api/jobs/' + encodeURIComponent(j.id) + '/experiences', {method:'POST',body:JSON.stringify(payload)});
+            experienceDrafts.delete(j.id);
+            await loadExperiences(j);
+            showToast('已提交审核，暂未公开');
+          } catch (error) { region.querySelector('.experience-feedback').textContent = error.message; }
+          finally { button.disabled = false; }
+        });
       };
       region.querySelectorAll('.experience-withdraw').forEach(button => button.onclick = async () => {
         if (!window.confirm('撤回后将从公开页面删除，确定撤回？')) return;
@@ -221,17 +212,19 @@
           showToast('经历已撤回');
         } catch (error) { region.querySelector('.experience-feedback').textContent = error.message; button.disabled = false; }
       });
-      region.querySelectorAll('[data-report-id]').forEach(form => form.onsubmit = async event => {
+      region.querySelectorAll('[data-report-id]').forEach(form => form.onsubmit = event => {
         event.preventDefault();
-        if (!me?.user) { pendingExperience = j.id; login(); return; }
-        const button = form.querySelector('button');
-        button.disabled = true;
-        try {
-          await api('/api/job-experiences/' + form.dataset.reportId + '/report', {method:'POST', body:JSON.stringify({reason:form.querySelector('select').value})});
-          form.closest('details').open = false;
-          region.querySelector('.experience-feedback').textContent = '举报已提交，待人工复核。';
-        } catch (error) { region.querySelector('.experience-feedback').textContent = error.message; }
-        finally { button.disabled = false; }
+        const reason = form.querySelector('select').value;
+        performJobWrite('验证邮箱后提交这条举报。', async () => {
+          const button = form.querySelector('button');
+          button.disabled = true;
+          try {
+            await api('/api/job-experiences/' + form.dataset.reportId + '/report', {method:'POST',body:JSON.stringify({reason})});
+            form.closest('details').open = false;
+            region.querySelector('.experience-feedback').textContent = '举报已提交，待人工复核。';
+          } catch (error) { region.querySelector('.experience-feedback').textContent = error.message; }
+          finally { button.disabled = false; }
+        });
       });
       icons();
     } catch (error) {
@@ -275,20 +268,27 @@
   });
   function hide() { view.classList.add('is-hidden'); closeDetail(); }
   function login(hint) {
-    restoreDetailAfterLogin = dialog.open;
-    closeDetail();
-    showLogin(typeof hint === 'string' ? hint : '登录后可以保存岗位和投递进展，也可以向他人请教。');
+    // The native login dialog sits over the job detail so closing it preserves the open form and scroll.
+    showLogin(hint);
+  }
+  function performJobWrite(hint, write) {
+    if (me?.user) return write();
+    pendingExperience = write;
+    login(hint);
   }
   function loginCancelled() {
     pendingAction = null;
     pendingExperience = null;
-    if (restoreDetailAfterLogin) { restoreDetailAfterLogin = false; openDetail(); }
   }
   async function loadPersonal() {
     personal = me?.user ? (await api('/api/jobs/mine')).jobs : [];
   }
   async function action(id, patch) {
-    if (!me?.user) { pendingAction = {id,patch}; login(); return; }
+    if (!me?.user) {
+      pendingAction = {id,patch};
+      login(patch.stage !== undefined ? '验证邮箱后保存这个岗位的投递进展。' : '验证邮箱后把这个岗位放进“我的机会”。');
+      return;
+    }
     if (busy) return;
     busy = true;
     try {
@@ -324,7 +324,6 @@
     }
   }
   async function navigate(next) {
-    if (next === 'matches' && !me?.user) next = 'community';
     if (next !== destination) {
       const url = new URL(location.href);
       url.searchParams.delete('job');
@@ -369,24 +368,24 @@
     }
   }
   async function authChanged() {
-    await loadPersonal(); updateNav();
-    if (pendingAction) { const pending=pendingAction; pendingAction=null; await action(pending.id,pending.patch); }
-    await navigate(destination);
-    if (pendingExperience) {
-      const id = pendingExperience;
-      pendingExperience = null;
-      const button = [...list.querySelectorAll('[data-job-id]')].find(b => b.dataset.jobId === id);
-      button?.click();
+    try { await loadPersonal(); } catch (error) { showToast(error.message); }
+    updateNav();
+    if (pendingAction) {
+      const pending = pendingAction; pendingAction = null;
+      await action(pending.id, pending.patch);
+    } else if (pendingExperience) {
+      const write = pendingExperience; pendingExperience = null;
+      await write();
+    } else if (!window.PingoTalk.hasPending()) {
+      await navigate(destination);
     }
-    if (restoreDetailAfterLogin && selected) openDetail();
-    restoreDetailAfterLogin = false;
     await window.PingoTalk.afterLogin();
   }
   document.querySelectorAll('[data-destination]').forEach(b=>b.addEventListener('click',()=>{
     if (b.dataset.destination === 'community') window.PingoTalk.clearSearch();
     navigate(b.dataset.destination);
   }));
-  document.querySelector('#jobLogin').onclick=login;
+  document.querySelector('#jobLogin').onclick = () => login('验证邮箱后读取已有的交流、收藏和投递记录。');
   document.querySelector('#joinCommunity').onclick = () => window.PingoTalk.recommendations();
   document.querySelector('#bottomCommunity').onclick = () => {
     window.PingoTalk.clearSearch();
@@ -404,7 +403,7 @@
   document.querySelectorAll('[data-stage]').forEach(b=>b.onclick=()=>{stage=b.dataset.stage;document.querySelectorAll('[data-stage]').forEach(el=>el.classList.toggle('is-active',el===b));render();});
   window.PingoJobs = {navigate, hide, authChanged, loginCancelled, firstView, community: () => ['community','matches'].includes(destination),
     signedOut: () => {
-      personal = []; pendingAction = null; pendingExperience = null; restoreDetailAfterLogin = false;
+      personal = []; pendingAction = null; pendingExperience = null;
       experienceDrafts.clear(); window.PingoTalk.reset(); navigate('community');
     }};
   icons();

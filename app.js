@@ -32,7 +32,7 @@ const filterMajor = document.querySelector('#filterMajor');
 const TAG_OPTIONS = ['AI', '产品', '开发', '增长', '求职交流', 'ToB', 'Agent', 'VLM', '推荐', '安全'];
 
 let toastTimer;
-let sheetTrigger;
+let sheetTrigger, sheetScrollLock;
 let activeFilter = '全部';
 let me = null;
 let matches = [];
@@ -65,7 +65,13 @@ function showToast(message) {
 }
 
 function openSheet(content) {
-  sheetTrigger = document.activeElement;
+  if (infoSheet.classList.contains('is-hidden')) {
+    sheetTrigger = document.activeElement;
+    const shell = document.querySelector('.site-shell');
+    sheetScrollLock = {shell, overflow:shell.style.overflow, body:document.body.style.overflow};
+    shell.style.overflow = 'hidden';
+    shell.inert = true;
+  }
   sheetContent.innerHTML = content;
   infoSheet.classList.remove('is-hidden');
   sheetBackdrop.classList.remove('is-hidden');
@@ -74,10 +80,13 @@ function openSheet(content) {
 }
 
 function closeSheet() {
+  if (infoSheet.classList.contains('is-hidden')) return;
   infoSheet.classList.add('is-hidden');
   sheetBackdrop.classList.add('is-hidden');
-  document.body.style.overflow = '';
-  if (sheetTrigger instanceof HTMLElement) sheetTrigger.focus();
+  document.body.style.overflow = sheetScrollLock.body;
+  sheetScrollLock.shell.style.overflow = sheetScrollLock.overflow;
+  sheetScrollLock.shell.inert = false;
+  if (sheetTrigger?.isConnected) sheetTrigger.focus({preventScroll:true});
 }
 
 async function api(path, options = {}) {
@@ -196,8 +205,6 @@ document.querySelector('#browseWithoutLogin').addEventListener('click', () => cl
 function showProfile() {
   hideAllViews();
   profileView.classList.remove('is-hidden');
-  avatarButton.classList.remove('is-hidden');
-  avatarButton.textContent = (me?.user?.name || me?.user?.email || 'U').charAt(0).toUpperCase();
   fillProfileForm();
 }
 
@@ -244,6 +251,7 @@ function fillProfileForm() {
   document.querySelector('#profileSubmit span').textContent = '整理我的介绍';
   profileError.textContent = '';
   document.querySelector('#allowPoolAsk').checked = user.ask_scope === 'pool';
+  document.querySelector('#profileContentConsent').checked = false;
 }
 
 function fillArchiveForm() {
@@ -439,15 +447,6 @@ function syncMemberFilters(filters) {
   fillSelect(filterCity, filterOptions.cities || [], filterCity.value, '全部城市');
   fillSelect(filterGrade, filterOptions.grades || [], filterGrade.value, '全部年级');
   fillSelect(filterMajor, filterOptions.majors || [], filterMajor.value, '全部专业');
-}
-
-async function loadMe() {
-  me = await api('/api/me');
-  if (me?.pool) {
-    pool = { ...pool, ...me.pool };
-    renderPoolRally(me.pool);
-  }
-  return me;
 }
 
 async function loadMatches() {
@@ -667,7 +666,7 @@ profileForm.addEventListener('submit', async (event) => {
   try {
     const intro = profileForm.profileIntro.value.trim();
     if (review.classList.contains('is-hidden')) {
-      const {profile} = await api('/api/me/parse-intro', {method:'POST',body:JSON.stringify({text:intro})});
+      const {profile} = await api('/api/talk/preview-intro', {method:'POST',body:JSON.stringify({text:intro})});
       document.querySelector('#offerReview').value = profile.experience;
       document.querySelector('#askReview').value = profile.looking_for;
       document.querySelector('#introStep').classList.add('is-hidden');
@@ -676,13 +675,33 @@ profileForm.addEventListener('submit', async (event) => {
       document.querySelector('#offerReview').focus();
       return;
     }
-    me = await api('/api/me/onboard', {method:'POST',body:JSON.stringify({
+    const draft = {
       intro, experience:document.querySelector('#offerReview').value.trim(),
       looking_for:document.querySelector('#askReview').value.trim(),
       ask_scope:document.querySelector('#allowPoolAsk').checked ? 'pool' : 'matches',
       content_confirmed:document.querySelector('#profileContentConsent').checked,
-    })});
-    await window.PingoJobs.navigate('matches');
+    };
+    if (!draft.content_confirmed) { profileError.textContent = '请先确认这份资料的展示范围。'; return; }
+    if (Math.max(draft.experience.length, draft.looking_for.length) < 2) { profileError.textContent = '写下一段经历或一个想问的问题。'; return; }
+    const guestDraft = !me?.user;
+    const restore = () => {
+      showProfile();
+      profileForm.profileIntro.value = draft.intro;
+      document.querySelector('#offerReview').value = draft.experience;
+      document.querySelector('#askReview').value = draft.looking_for;
+      document.querySelector('#allowPoolAsk').checked = draft.ask_scope === 'pool';
+      document.querySelector('#profileContentConsent').checked = draft.content_confirmed;
+      document.querySelector('#introStep').classList.add('is-hidden');
+      review.classList.remove('is-hidden');
+      submit.querySelector('span').textContent = '确认并查看推荐';
+    };
+    await window.PingoTalk.withAccount('验证邮箱后保存这份介绍，参加个人推荐。', async () => {
+      if (guestDraft && me.user.profile_complete) {
+        restore(); profileError.textContent = '账号已有档案，再次确认会用这份介绍更新推荐。'; return;
+      }
+      me = await api('/api/me/onboard', {method:'POST',body:JSON.stringify(draft)});
+      await window.PingoJobs.navigate('matches');
+    }, restore);
   } catch (error) { profileError.textContent = error.message; }
   finally { submit.disabled = false; }
 });
@@ -743,7 +762,11 @@ matchesTab.addEventListener('click', () => setResultsView('matches'));
 exploreTab.addEventListener('click', () => setResultsView('explore'));
 
 document.querySelector('#aboutButton').addEventListener('click', () => {
-  openSheet('<h2 id="sheetTitle">怎么找到能聊的人</h2><p>写下具体问题，看看谁愿意分享相关经历。你也可以整理个人介绍，按项目经验获得推荐。</p><p>对方可以站内文字回复、同意约聊或婉拒。同意约聊后，双方才会看到彼此的联系邮箱。</p>');
+  openSheet('<img class="brand-dialog-mark" alt="" src="assets/pingo-mascot.webp"><h2 id="sheetTitle">拼个实习怎么玩</h2>' +
+    '<p>想换方向，可以找做过相关项目的人聊一聊。先逛开放话题、读岗位自述，或从提问指南里挑一个想弄清的问题。</p>' +
+    '<p>点开分享者的话题就能写提问。对方可以文字回复，也可以同意约聊。回应会回到“我的交流”。</p>' +
+    '<button id="closeBrandInfo" class="primary-button">回去逛逛</button>');
+  document.querySelector('#closeBrandInfo').onclick = closeSheet;
 });
 
 document.querySelector('#privacyButton').addEventListener('click', () => {
@@ -834,7 +857,7 @@ document.addEventListener('keydown', (event) => {
   if (infoSheet.classList.contains('is-hidden')) return;
   if (event.key === 'Escape') closeSheet();
   if (event.key === 'Tab') {
-    const focusable = [...infoSheet.querySelectorAll('button, textarea, input, [tabindex]:not([tabindex="-1"])')].filter((el) => !el.disabled);
+    const focusable = [...infoSheet.querySelectorAll('button, textarea, input, select, a[href], [tabindex]:not([tabindex="-1"])')].filter((el) => !el.disabled);
     if (!focusable.length) return;
     const first = focusable[0];
     const last = focusable[focusable.length - 1];
@@ -853,17 +876,14 @@ document.addEventListener('DOMContentLoaded', async function boot() {
   const params = new URLSearchParams(window.location.search);
   const invite = params.get('code') || params.get('invite');
   if (invite && !inviteInput.value) inviteInput.value = invite;
-  try {
-    const publicConfig = await api('/api/config');
-    renderPoolRally(publicConfig.pool);
+  const initialView = window.PingoJobs.navigate(window.PingoJobs.firstView);
+  api('/api/config').then(config => {
+    if (!me?.pool) renderPoolRally(config.pool);
     setInterval(renderCountdown, 30000);
-  } catch {
-    renderPoolRally(pool);
-  }
-  try {
-    await loadMe();
-    await enterApp(me);
-  } catch {
-    await window.PingoJobs.navigate(window.PingoJobs.firstView);
-  }
+  }).catch(() => renderPoolRally(pool));
+  // Browsing starts immediately, even if the session or email service is unavailable.
+  const session = await api('/api/me').catch(() => null);
+  await initialView;
+  if (session && !me?.user) await enterApp(session);
+
 });

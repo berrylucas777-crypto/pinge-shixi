@@ -2,21 +2,70 @@
 .talk-workspace, .personal-tabs { width: min(990px, calc(100% - 64px)); margin: 20px auto 32px; }
 .talk-workspace { color: #1b252d; overflow-wrap: anywhere; }
 .talk-workspace h1, .talk-workspace h2, .talk-workspace h3 { margin: 0; letter-spacing: -.015em; }
-.talk-hero { display: grid; grid-template-columns: 1fr 1.15fr; grid-template-areas: "title form" "desc form"; align-items: end; gap: 10px 38px; padding: 28px; border: 1px solid #dce6eb; border-radius: 19px; background: linear-gradient(112deg,#e6f2f5,#f6faf8 56%,#f4f7fa); }
-.hero-title { grid-area: title; display: flex; align-items: center; gap: 18px; }
-.hero-title h1 { font-size: clamp(25px,3vw,38px); line-height: 1.22; font-weight: 690; }
-.hero-title img { background: #a8ddf8; border-radius: 50%; flex: none; }
-.talk-hero > p { grid-area: desc; align-self: start; margin: 0; max-width: 32em; font-size: 14px; line-height: 1.65; color: #52656d; }
-.question-search { grid-area: form; border-radius: 12px; border: 1px solid #d8e3e7; background: #ffffffeb; padding: 14px 16px; box-shadow: 0 3px 12px #233c4907; }
-.question-search:focus-within { border-color: #70a3b0; }
-.question-search label, #sheetContent form > label:not(.remember-row) { display: block; font-size: 13px; font-weight: 650; margin: 0 0 5px; }
-.question-search textarea { display: block; width: 100%; border: 0; padding: 4px 0; min-height: 0; height: 48px; line-height: 1.45; resize: none; box-shadow: none; border-radius: 0; font-size: 16px; background: transparent; }
-.question-search textarea:focus { box-shadow: none; }
-.question-controls, .exchange-meta, .talk-section-head, .question-tools, .talk-paths { display: flex; gap: 12px; align-items: center; }
-.question-controls, .exchange-meta, .talk-section-head { justify-content: space-between; }
-.question-controls > span { font-size: 11px; color: #4d6b78; }
+.community-heading, .feed-heading, .browse-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.community-heading { margin-bottom: 18px; }
+.community-heading h1 { font-size: clamp(26px,3vw,34px); line-height: 1.2; }
+.community-heading p { margin: 6px 0 0; color: #556776; font-size: 14px; }
+.brand-info, .share-topic, .browse-search button, .browse-filters button { font: inherit; cursor: pointer; }
+.brand-info { white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; padding: 6px 0; min-height: 36px; color: #506675; background: none; border: 0; font-size: 12px; }
+.brand-info svg, .share-topic svg { width: 16px; height: 16px; }
+.share-topic { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 6px 13px; border: 1px solid #bcd2d9; border-radius: 9px; background: #eef5f7; color: #214e5e; font-size: 13px; white-space: nowrap; }
+.browse-search { display: flex; align-items: center; gap: 9px; background: white; border: 1px solid #d6e0e5; border-radius: 11px; padding: 3px 5px 3px 13px; }
+.browse-search:focus-within { outline: 2px solid #6594a3; outline-offset: 1px; }
+.browse-search > svg { width: 17px; height: 17px; color: #576e7c; flex: none; }
+.browse-search input[type=search] { min-width: 0; flex: 1; padding: 7px 0; margin: 0; border: 0; box-shadow: none; outline: none; background: transparent; height: 36px; font-size: 16px; }
+.browse-search button { min-height: 34px; padding: 5px 12px; color: #244a58; background: #eef4f6; border: 0; border-radius: 7px; font-size: 13px; }
+#questionJob:not(:empty) { margin-top: 6px; font-size: 12px; }
+.browse-nav { margin: 11px 0 16px; flex-wrap: wrap; gap: 2px 9px; }
+.browse-filters { display: flex; flex-wrap: wrap; gap: 4px; }
+.browse-filters button { min-height: 35px; padding: 5px 12px; background: none; border: 0; border-radius: 18px; font-size: 13px; color: #52636c; }
+.browse-filters button[aria-pressed=true] { background: #253f49; color: #fff; }
+.browse-layout { display: grid; align-items: start; }
+.browse-stream { min-width: 0; }
+@media (min-width:760px) {
+  .browse-layout:has(#jobSpotlight:not(.is-hidden)) { grid-template-columns: minmax(0,1.65fr) minmax(250px,1fr); gap: 30px; }
+}
+.feed-section { margin: 0 0 20px; }
+.feed-section h2 { font-size: 16px; margin-bottom: 10px; }
+.feed-heading { margin-bottom: 8px; }
+.feed-heading h2 { margin-bottom: 0; }
+.feed-heading .talk-link { min-height: 24px; text-decoration: none; }
+.guide-list, .note-list { display: grid; gap: 8px; }
+.guide-card, .public-note, .topic-open { background: white; border: 1px solid #dae2e6; border-radius: 12px; }
+.guide-card:first-child { background: #eaf3f5; border-color: #d0e2e7; }
+.guide-card summary, .public-note summary, .spotlight-job, .topic-open { display: flex; align-items: center; gap: 12px; padding: 13px 15px; cursor: pointer; text-align: left; color: inherit; }
+.guide-card summary, .public-note summary { list-style: none; border-radius: inherit; }
+.guide-card summary::-webkit-details-marker, .public-note summary::-webkit-details-marker { display: none; }
+.guide-mark { width: 36px; height: 38px; display: grid; place-items: center; border-radius: 10px; flex: none; }
+.guide-mark svg { width: 19px; height: 19px; }
+.guide-product { background: #cfe6ed; color: #2e6074; }
+.guide-growth { background: #e9efe6; color: #4c6b4c; }
+.guide-dev { background: #eeebf5; color: #635779; }
+.guide-copy, .public-note summary > span, .spotlight-job > span, .topic-open > span { display: grid; gap: 5px; min-width: 0; flex: 1; }
+.guide-copy small, .public-note small, .spotlight-job small, .topic-open small { color: #546670; font-size: 12px; }
+.guide-copy strong, .public-note strong, .topic-open strong { font-size: 16px; line-height: 1.5; }
+.read-chevron, .public-note summary > svg, .spotlight-job > svg, .topic-open > svg { width: 16px; height: 16px; color: #56727f; flex: none; }
+details[open] > summary > .read-chevron, .public-note[open] summary > svg { transform: rotate(180deg); }
+.guide-body, .note-body { padding: 0 16px 14px; }
+.guide-body p, .note-body p { margin: 2px 0 8px; font-size: 14px; line-height: 1.75; }
+.guide-body blockquote { margin: 8px 0; padding-left: 10px; border-left: 2px solid #8eb1bd; font-size: 14px; line-height: 1.6; }
+.note-preview, #browseFeedback { font-size: 13px; color: #546670; line-height: 1.65; }
+.public-note[open] .note-preview { display: none; }
+.note-body p { white-space: pre-wrap; }
+.note-body .talk-link { margin-left: 12px; }
+#browseFeedback:not(:empty) { padding: 12px 0; }
+#spotlightJobs { background: #fff; border: 1px solid #dae2e6; border-radius: 12px; }
+.spotlight-job { padding: 13px 14px; text-decoration: none; }
+.spotlight-job + .spotlight-job { border-top: 1px solid #e7ecef; }
+.spotlight-job strong { font-size: 14px; line-height: 1.5; }
+.spotlight-job:hover strong, .guide-card summary:hover strong, .topic-open:hover strong { text-decoration: underline; text-underline-offset: 3px; }
+.brand-dialog-mark { width: 56px; height: 56px; border-radius: 17px; background: #d9eff7; }
+.talk-workspace :is(summary,a):focus-visible, .brand-info:focus-visible { outline: 2px solid #367fa1; outline-offset: 2px; }
+#sheetContent form > label:not(.remember-row) { display: block; font-size: 13px; font-weight: 650; margin: 0 0 5px; }
+.exchange-meta, .talk-section-head, .question-tools { display: flex; gap: 12px; align-items: center; }
+.exchange-meta, .talk-section-head { justify-content: space-between; }
 .talk-job-link { color: #176783; text-decoration: underline; text-underline-offset: 2px; }
-.talk-primary, .talk-link, .talk-paths button, .ask-about-job, .personal-tabs button { font: inherit; display: inline-flex; align-items: center; justify-content: center; gap: 7px; cursor: pointer; }
+.talk-primary, .talk-link, .ask-about-job, .personal-tabs button { font: inherit; display: inline-flex; align-items: center; justify-content: center; gap: 7px; cursor: pointer; }
 .talk-primary { background: #173e47; color: white; border: 0; border-radius: 8px; font-size: 13px; min-height: 40px; padding: 9px 15px; font-weight: 630; white-space: nowrap; }
 .talk-primary:hover { background: #24545c; }
 .talk-link { color: #176783; border: 0; background: transparent; font-size: 13px; padding: 5px 0; min-height: 34px; }
@@ -24,24 +73,19 @@
 .talk-link svg, .talk-primary svg, .ask-about-job svg { width: 16px; height: 16px; }
 .talk-workspace button:focus-visible, .personal-tabs button:focus-visible, .ask-about-job:focus-visible { outline: 2px solid #367fa1; outline-offset: 3px; }
 .talk-workspace button:disabled, .bottom-sheet button:disabled { opacity: .6; cursor: wait; }
-.topic-section { margin-top: 24px; }
 .talk-section-head { margin-bottom: 12px; flex-wrap: wrap; }
 .talk-section-head h2, .saved-heading { font-size: 18px; }
 .talk-section-head h1 { font-size: 26px; }
-.topic-grid, .talk-paths { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
-.topic-card, .example-card, .inbox-card, .saved-question, .shared-card, .talk-empty { padding: 18px 20px; border: 1px solid #dfe5e8; border-radius: 12px; background: #fff; }
-.topic-card h3, .example-card h3, .inbox-card h3, .saved-question h3, .shared-card h2 { font-size: 17px; line-height: 1.5; margin: 5px 0 7px; }
-.example-card { background: linear-gradient(100deg,#fffaf2,#fffcf8 80%); border-color: #ece2d3; }
-.example-card small, .topic-card small, .shared-card small { color: #646158; font-weight: 550; font-size: 12px; }
-.talk-empty p, .example-card p, .talk-muted, .saved-question p { color: #56646e; font-size: 13px; line-height: 1.65; margin: 5px 0 8px; }
+.topic-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(230px,100%),1fr)); gap: 8px; }
+.inbox-card, .saved-question, .shared-card, .talk-empty { padding: 18px 20px; border: 1px solid #dfe5e8; border-radius: 12px; background: #fff; }
+.inbox-card h3, .saved-question h3, .shared-card h2 { font-size: 17px; line-height: 1.5; margin: 5px 0 7px; }
+.talk-empty p, .talk-muted, .saved-question p { color: #56646e; font-size: 13px; line-height: 1.65; margin: 5px 0 8px; }
 .talk-empty { font-size: 14px; line-height: 1.65; }
 .question-tools { flex-wrap: wrap; gap: 4px 16px; margin-top: 7px; }
-.talk-paths { margin-top: 16px; }
-.talk-paths button { justify-content: flex-start; min-height: 46px; padding: 10px 14px; border: 1px solid #dce2e6; border-radius: 10px; background: #ffffffa8; color: #394b54; font-size: 13px; }
-.talk-paths button svg:last-child { margin-left: auto; width: 14px; }
 .shared-card { background: #f2f7f3; margin-bottom: 16px; }
 .personal-tabs { display: flex; gap: 16px; margin-bottom: 12px; border-bottom: 1px solid #dce3e8; }
 .personal-tabs button { font-size: 14px; padding: 8px 0; color: #61717d; background: none; border: 0; border-bottom: 2px solid transparent; }
+.personal-tabs .account-link { margin-left: auto; font-size: 12px; }
 .personal-tabs [aria-current=page] { color: #164c5a; border-color: #287287; font-weight: 650; }
 .inbox-filters { display: flex; gap: 8px; margin-bottom: 12px; }
 .inbox-filters [aria-pressed=true] { background: #e2f0f4; color: #17617a; }
@@ -73,18 +117,16 @@
 .match-card.pool-wait p { font-size: 13px; }
 @media (max-width:720px) {
   .talk-workspace, .personal-tabs { width: calc(100% - 32px); margin-top: 8px; }
-  .talk-hero { display: block; padding: 16px; }
-  .hero-title { justify-content: space-between; }
-  .hero-title h1 { font-size: 25px; }
-  .hero-title img { height: 46px; width: 46px; }
-  .talk-hero > p { font-size: 13px; margin: 7px 0 12px; }
-  .question-search { padding: 10px 12px; }
-  .topic-section { margin-top: 16px; }
+  .community-heading { margin-bottom: 12px; }
+  .community-heading p { font-size: 13px; }
+  .browse-filters { gap: 0; }
+  .browse-filters button { padding: 5px 8px; }
+  #joinCommunity { font-size: 12px; gap: 1px; }
+  .feed-section { margin-bottom: 15px; }
+  .guide-card summary, .public-note summary, .topic-open { padding: 10px; gap: 9px; }
+  .guide-copy strong { font-size: 15px; }
   .topic-grid { grid-template-columns: 1fr; }
-  .topic-card, .example-card, .inbox-card, .saved-question, .shared-card, .talk-empty { padding: 14px; }
-  .talk-paths { gap: 6px; }
-  .talk-paths button { padding: 8px; font-size: 12px; gap: 4px; }
-  .talk-paths button > svg { width: 15px; }
+  .inbox-card, .saved-question, .shared-card, .talk-empty { padding: 14px; }
   .match-deck:has(.exchange-match), .match-deck.has-five:has(.exchange-match) { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; }
   .exchange-match { flex: 0 0 71%; min-width: 0; scroll-snap-align: start; }
 }

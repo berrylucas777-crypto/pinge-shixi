@@ -35,6 +35,7 @@ def test_public_pages_have_metadata_and_crawlable_content(tmp_path, monkeypatch)
         assert parsed.meta["description"]
         assert parsed.meta["robots"].startswith("index,follow")
         assert "unsafe-inline" not in response.headers["content-security-policy"]
+    assert client.get("/").headers["cache-control"] == "no-cache"
     about = client.get("/about").text
     parsed = MetadataParser()
     parsed.feed(about)

@@ -16,9 +16,9 @@
     <meta name="twitter:description" content="聊聊实习日常和换方向的下一步。" /><meta name="twitter:image" content="https://shixi.seu-link.fit/assets/pingo-mascot.webp" />
     <title>拼个实习 · 问问做过的人</title>
     <link rel="icon" href="assets/pingo-mascot.webp" />
-    <link rel="stylesheet" href="styles.css?v=20261202.2" />
-    <link rel="stylesheet" href="jobs.css?v=20261202.2" />
-    <link rel="stylesheet" href="assets/exchange.css?v=20261202.2" />
+    <link rel="stylesheet" href="styles.css?v=20261202.4" />
+    <link rel="stylesheet" href="jobs.css?v=20261202.4" />
+    <link rel="stylesheet" href="assets/exchange.css?v=20261202.4" />
   </head>
   <body>
     <div class="site-shell">
@@ -33,14 +33,13 @@
           <button type="button" data-destination="talks"><i data-lucide="messages-square"></i><span>我的</span><span id="incomingCount" class="nav-count is-hidden" aria-label="待回复邀请"></span></button>
         </nav>
         <div class="top-actions">
-          <button class="text-button" id="aboutButton" aria-label="了解搭子匹配" title="了解搭子匹配"><i data-lucide="circle-help"></i></button>
-          <button type="button" class="login-entry" id="jobLogin">登录 / 注册</button>
+          <button type="button" class="brand-info" id="aboutButton" aria-haspopup="dialog"><i data-lucide="info" aria-hidden="true"></i>拼个实习怎么玩</button>
           <button class="avatar-button is-hidden" id="avatarButton" aria-label="账户菜单" title="账户菜单">U</button>
         </div>
       </header>
 
       <main>
-        <nav id="personalTabs" class="personal-tabs is-hidden" aria-label="我的记录"><button type="button" data-destination="talks">我的交流</button><button type="button" data-destination="saved">我的机会 <span id="savedCount" class="is-hidden"></span></button></nav>
+        <nav id="personalTabs" class="personal-tabs is-hidden" aria-label="我的记录"><button type="button" data-destination="talks">我的交流</button><button type="button" data-destination="saved">我的机会 <span id="savedCount" class="is-hidden"></span></button><button type="button" class="account-link" id="jobLogin">登录已有账号</button></nav>
         <section id="jobsView" class="jobs-workspace is-hidden" data-mode="discover" aria-labelledby="jobsTitle">
           <div class="jobs-intro">
             <div><h1 id="jobsTitle">发现实习</h1><p id="jobsSubtitle">看招聘要求，也看做过的人怎么说。</p></div>
@@ -72,20 +71,57 @@
         </section>
         <section id="communityGuest" class="talk-workspace" aria-labelledby="communityGuestTitle">
           <div id="sharedQuestion"></div>
-          <div class="talk-hero">
-            <div class="hero-title"><h1 id="communityGuestTitle">想换方向？<br>问问做过的人。</h1><img src="assets/pingo-mascot.webp" alt="" width="58" height="58"></div>
-            <p>找有相关项目经历的人，一对一聊清工作日常和下一步。</p>
-            <form id="findPeopleForm" class="question-search">
-              <label for="talkQuestion">你想弄清什么？</label>
-              <textarea id="talkQuestion" rows="2" maxlength="600" placeholder="比如，增长产品实习生怎么排需求？"></textarea>
-              <div class="question-controls"><span id="questionJob"></span><button type="submit" class="talk-primary">找能回答的人 <i data-lucide="arrow-right"></i></button></div>
-            </form>
+          <div class="community-heading">
+            <div><h1 id="communityGuestTitle">找搭子</h1><p>聊聊做过的项目，看看实习里的一天。</p></div>
+            <button id="offerTopic" type="button" class="share-topic"><i data-lucide="square-pen" aria-hidden="true"></i>分享话题</button>
           </div>
-          <div class="topic-section"><div class="talk-section-head"><h2 id="topicTitle">大家愿意聊的话题</h2><button id="offerTopic" type="button" class="talk-link">我愿意分享 <i data-lucide="plus"></i></button></div>
-            <div id="topicResults" aria-live="polite"></div>
+          <form id="findPeopleForm" class="browse-search" role="search">
+            <i data-lucide="search" aria-hidden="true"></i>
+            <input id="talkQuestion" type="search" maxlength="600" aria-label="搜索经历或想问的问题" placeholder="搜项目、技能，或一个想问的问题" autocomplete="off">
+            <button type="submit">搜索</button>
+          </form>
+          <div id="questionJob"></div>
+          <div class="browse-nav">
+            <div class="browse-filters" id="browseFilters" role="group" aria-label="浏览内容">
+              <button type="button" data-feed="all" aria-pressed="true">全部</button>
+              <button type="button" data-feed="people" aria-pressed="false">开放话题</button>
+              <button type="button" data-feed="notes" aria-pressed="false">岗位自述</button>
+              <button type="button" data-feed="guides" aria-pressed="false">提问指南</button>
+            </div>
+            <button id="joinCommunity" type="button" class="talk-link" aria-label="按我的经历推荐">按经历推荐 <i data-lucide="chevron-right"></i></button>
           </div>
-          <div class="talk-paths"><button id="joinCommunity" type="button"><i data-lucide="users"></i><span>按我的经历推荐</span><i data-lucide="chevron-right"></i></button>
-            <button type="button" data-destination="discover"><i data-lucide="compass"></i><span>浏览实习岗位</span><i data-lucide="chevron-right"></i></button></div>
+          <div class="browse-layout"><div class="browse-stream">
+          <div id="browseFeedback" role="status" aria-live="polite"></div>
+          <section id="peopleSection" class="feed-section is-hidden" aria-labelledby="topicTitle">
+            <h2 id="topicTitle">开放话题</h2><div id="topicResults"></div>
+          </section>
+          <section id="notesSection" class="feed-section is-hidden" aria-labelledby="notesTitle">
+            <h2 id="notesTitle">岗位自述</h2><div id="publicNotes" class="note-list"></div>
+          </section>
+          <section id="guidesSection" class="feed-section" aria-labelledby="guidesTitle">
+            <h2 id="guidesTitle">提问指南</h2>
+            <div class="guide-list">
+              <details class="guide-card" data-keywords="产品 需求 评审 排期 日常 JD 实习">
+                <summary><span class="guide-mark guide-product"><i data-lucide="messages-square"></i></span><span class="guide-copy"><small>产品实习</small><strong>JD 写着“参与需求评审”，进去每天做什么？</strong></span><i class="read-chevron" data-lucide="chevron-down"></i></summary>
+                <div class="guide-body"><p>让对方挑最近一次评审，按会前、会上、会后讲一遍。听听实习生准备了什么材料、在哪一步能提意见，以及散会后谁来改方案。</p><blockquote>上一次需求评审，你亲手交付了什么？哪一步需要别人拍板？</blockquote><button type="button" class="talk-link" data-use-guide>用这个问题找人</button></div>
+              </details>
+              <details class="guide-card" data-keywords="转方向 增长 数据 SQL 分析 运营 留存">
+                <summary><span class="guide-mark guide-growth"><i data-lucide="chart-no-axes-combined"></i></span><span class="guide-copy"><small>数据转增长</small><strong>会写 SQL，离做一次增长实验还差哪一步？</strong></span><i class="read-chevron" data-lucide="chevron-down"></i></summary>
+                <div class="guide-body"><p>带上自己做过的一次留存分析，请对方回忆一个从数据发现问题、再验证改动的项目。把两段经历对照，就能分清哪些事你已经会做，哪些值得补。</p><blockquote>你最近一次从留存数据出发做实验，是怎样选指标、决定改什么的？</blockquote><button type="button" class="talk-link" data-use-guide>用这个问题找人</button></div>
+              </details>
+              <details class="guide-card" data-keywords="开发 工程 代码 评审 软件 技术 导师">
+                <summary><span class="guide-mark guide-dev"><i data-lucide="git-pull-request"></i></span><span class="guide-copy"><small>开发实习</small><strong>第一次改线上代码，实习生能独立做到哪一步？</strong></span><i class="read-chevron" data-lucide="chevron-down"></i></summary>
+                <div class="guide-body"><p>请对方挑一个已经上线的小改动，从接到任务讲到合并代码。听听谁拆任务、谁看测试，以及遇到意见不一致时实习生能做什么。</p><blockquote>你第一次把改动上线时，哪些决定是自己做的，导师在哪一步介入？</blockquote><button type="button" class="talk-link" data-use-guide>用这个问题找人</button></div>
+              </details>
+            </div>
+          </section>
+          <div id="questionTools"></div>
+          </div>
+          <section id="jobSpotlight" class="feed-section is-hidden" aria-labelledby="spotlightTitle">
+            <div class="feed-heading"><h2 id="spotlightTitle">从公开岗位聊起</h2><a class="talk-link" href="/?view=discover">全部岗位 <i data-lucide="chevron-right"></i></a></div>
+            <div id="spotlightJobs"></div>
+          </section>
+          </div>
         </section>
 
         <section id="talksView" class="talk-workspace is-hidden" aria-labelledby="talksTitle">
@@ -273,8 +309,8 @@
 
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <script src="assets/lucide.min.js"></script>
-    <script src="app.js?v=20261202.2"></script>
-    <script src="assets/exchange.js?v=20261202.2"></script>
-    <script src="jobs.js?v=20261202.2"></script>
+    <script src="app.js?v=20261202.4"></script>
+    <script src="assets/exchange.js?v=20261202.4"></script>
+    <script src="jobs.js?v=20261202.4"></script>
   </body>
 </html>

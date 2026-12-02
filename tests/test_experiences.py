@@ -29,6 +29,7 @@ def test_experience_moderation_privacy_scope_and_withdrawal(tmp_path, monkeypatc
         created = client.post(endpoint, json=content()).json()['experience']
         id = created['id']
         assert created['status'] == 'pending'
+        assert client.get('/api/talk/reading').json()['notes'] == []
         assert client.get(endpoint).json()['experiences'] == []
         assert client.get(endpoint + '/mine').json()['experiences'][0]['status'] == 'pending'
         assert client.get('/api/admin/job-experiences').status_code == 403
@@ -41,6 +42,12 @@ def test_experience_moderation_privacy_scope_and_withdrawal(tmp_path, monkeypatc
         published = client.get(endpoint).json()['experiences']
         assert len(published) == 1
         assert set(published[0]) == {'id','role_title','year','body','created_at'}
+        reading = client.get('/api/talk/reading').json()
+        assert len(reading['notes']) == 1 and reading['notes'][0]['body'] == published[0]['body']
+        assert set(reading['notes'][0]) == {'id','company','category','role_title','year','body'}
+        assert all(set(item) == {'id','company','category','location','title'} for item in reading['jobs'])
+        assert client.get('/api/talk/reading', params={'q':'访谈'}).json()['notes']
+        assert client.get('/api/talk/reading', params={'q':'芯片设计'}).json()['notes'] == []
         assert len(client.get('/api/jobs/figma:2/experiences').json()['experiences']) == 1
         assert client.get('/api/jobs/stripe:1/experiences').json()['experiences'] == []
         counts = {row['id']:row['experience_count'] for row in client.get('/api/jobs').json()['jobs']}
@@ -58,6 +65,7 @@ def test_experience_moderation_privacy_scope_and_withdrawal(tmp_path, monkeypatc
         assert client.patch(f'/api/admin/job-experiences/{id}', json={'status':'published'}).status_code == 200
         assert client.get('/api/admin/job-experiences?status=reported').json()['experiences'] == []
         assert client.patch(f'/api/admin/job-experiences/{id}', json={'status':'rejected'}).status_code == 200
+        assert client.get('/api/talk/reading').json()['notes'] == []
         assert client.get(endpoint).json()['experiences'] == []
         client.post('/api/auth/logout')
         login(client, 'writer@example.com')
