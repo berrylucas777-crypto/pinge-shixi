@@ -16,6 +16,10 @@ UPLOAD = [
     "styles.css",
     "app.js",
     "jobs.js",
+    "assets/exchange.css",
+    "assets/exchange.js",
+    "server/intent.py",
+    "server/exchanges.py",
     "jobs.css",
     "assets/lucide.min.js",
     "assets/lucide-LICENSE.txt",
@@ -192,6 +196,9 @@ def main():
         "    except urllib.error.HTTPError as exc:\n"
         "        return exc.code\n"
         "base = 'https://shixi.seu-link.fit'\n"
+        "assert 'id=\"findPeopleForm\"' in home and 'id=\"talksView\"' in home, 'exchange UI missing'\n"
+        "assert status(base + '/api/talk/topics') == 200, 'public topics unavailable'\n"
+        "assert status(base + '/api/talk/mine') == 401, 'exchange inbox not protected'\n"
         "assert status(base + '/api/jobs') == 200, 'guest jobs unavailable'\n"
         "assert status(base + '/api/me') == 401, 'private account endpoint not protected'\n"
         "assert status(base + '/docs') != 200, 'production docs exposed'\n"

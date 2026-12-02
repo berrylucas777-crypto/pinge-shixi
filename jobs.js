@@ -10,7 +10,11 @@
   const search = document.querySelector('#jobSearch');
   const stages = { none: '未投递', applied: '已投递', interview: '面试中', offer: '已获 Offer', rejected: '已结束' };
   let jobs = [], personal = [], sources = [], selected = null, category = '', stage = 'all';
-  let destination = 'discover', pendingAction = null, loaded = false, busy = false;
+  const params = new URLSearchParams(location.search);
+  const requestedView = params.get('view');
+  const firstView = params.has('job') ? 'discover' :
+    (['discover','talks','saved','matches'].includes(requestedView) ? requestedView : 'community');
+  let destination = firstView, pendingAction = null, loaded = false, busy = false;
   let returnFocusId = null, scrollLock = null;
   let pendingExperience = null;
   let restoreDetailAfterLogin = false;
@@ -50,9 +54,16 @@
   }
   function updateNav() {
     document.querySelectorAll('.workspace-nav [data-destination]').forEach(button => {
-      const active = button.dataset.destination === destination;
+      const section = destination === 'matches' ? 'community' : destination === 'saved' ? 'talks' : destination;
+      const active = button.dataset.destination === section;
       button.classList.toggle('is-active', active);
       if (active) button.setAttribute('aria-current','page'); else button.removeAttribute('aria-current');
+    });
+    const personalTabs = document.querySelector('#personalTabs');
+    personalTabs.classList.toggle('is-hidden', !['saved', 'talks'].includes(destination));
+    personalTabs.querySelectorAll('button').forEach(button => {
+      if (button.dataset.destination === destination) button.setAttribute('aria-current', 'page');
+      else button.removeAttribute('aria-current');
     });
     const count = personal.filter(j => j.saved || j.stage !== 'none').length;
     document.querySelector('#savedCount').textContent = count;
@@ -113,6 +124,12 @@
     const paragraphs = j.description.split(/\n\n+/).filter(Boolean);
     const paragraphHtml = rows => rows.map(p=>`<p>${esc(p)}</p>`).join('');
     detail.innerHTML = `<button id="jobDetailClose" class="detail-close">${icon('chevron-left')}返回岗位列表</button><div class="detail-scroll"><div class="detail-topline"><div class="detail-company">${mark(j)}${esc(j.company)}</div><span class="job-tag">${j.active ? '官网公开岗位' : '原站已下架'}</span></div><h2 id="jobDetailTitle">${esc(j.title)}</h2><div class="detail-facts"><span>${icon('map-pin')}${esc(j.location)}</span><span>${icon('briefcase-business')}实习</span>${j.remote ? `<span>${icon('laptop')}远程</span>` : ''}</div><section id="jobExperiences" class="job-experiences" aria-label="实际工作经历" data-job-id="${esc(j.id)}"><p class="experience-muted">正在读取工作经历…</p></section><div class="description-heading"><h3>企业 JD</h3><span>来自招聘官网</span></div><div class="job-description">${paragraphHtml(paragraphs.slice(0,5)) || '<p>完整职位要求请查看原站。</p>'}${paragraphs.length>5 ? `<details><summary>展开完整岗位介绍</summary>${paragraphHtml(paragraphs.slice(5))}</details>` : ''}</div><div class="detail-source">来源：${esc(j.company)} 招聘页 · ${date(j.checked_at)} 读取<br />薪资、资格及截止日期以企业原站为准。</div></div><div class="detail-actions">${j.active ? `<a class="apply-link" href="${esc(j.url)}" target="_blank" rel="noopener noreferrer">原站申请${icon('arrow-up-right')}</a>` : '<span class="job-tag">该岗位已结束招聘</span>'}<button id="detailSave" class="icon-command" aria-label="${s.saved ? '取消收藏' : '收藏岗位'}" title="${s.saved ? '取消收藏' : '收藏岗位'}" aria-pressed="${Boolean(s.saved)}">${icon(s.saved ? 'bookmark-check' : 'bookmark')}</button><button id="detailShare" class="icon-command" aria-label="复制岗位链接" title="复制岗位链接">${icon('share-2')}</button><label class="stage-select"><select id="applicationStage" aria-label="投递进展">${Object.entries(stages).map(([key,label])=>`<option value="${key}" ${s.stage===key?'selected':''}>${label}</option>`).join('')}</select></label></div>`;
+    const ask = document.createElement('button');
+    ask.type = 'button';
+    ask.className = 'ask-about-job';
+    ask.innerHTML = icon('messages-square') + ' 问做过这类工作的人 ' + icon('arrow-up-right');
+    ask.onclick = () => { closeDetail(); window.PingoTalk.fromJob(j); };
+    detail.querySelector('#jobExperiences').before(ask);
     detail.classList.add('has-content');
     detail.querySelector('.detail-close').onclick = closeDetail;
     document.querySelector('#detailSave').onclick = () => action(j.id,{saved:!s.saved});
@@ -257,7 +274,11 @@
     if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) closeDetail();
   });
   function hide() { view.classList.add('is-hidden'); closeDetail(); }
-  function login() { restoreDetailAfterLogin = dialog.open; closeDetail(); showLogin(); }
+  function login(hint) {
+    restoreDetailAfterLogin = dialog.open;
+    closeDetail();
+    showLogin(typeof hint === 'string' ? hint : '登录后可以保存岗位和投递进展，也可以向他人请教。');
+  }
   function loginCancelled() {
     pendingAction = null;
     pendingExperience = null;
@@ -286,7 +307,13 @@
     list.setAttribute('aria-busy','true');
     try {
       const data = await api('/api/jobs'); jobs=data.jobs; sources=data.sources; loaded=true;
-      if (sharedJob && !selected) selected = jobs.find(j=>j.id===sharedJob)?.id || null;
+      if (sharedJob && !sharedOpened) {
+        if (!jobs.some(j => j.id === sharedJob)) {
+          try { jobs.push(await api('/api/jobs/' + encodeURIComponent(sharedJob))); }
+          catch (error) { showToast(error.message); }
+        }
+        selected = jobs.find(j => j.id === sharedJob)?.id || null;
+      }
       const successful = sources.filter(s=>!s.error).length;
       document.querySelector('#sourceStatus').textContent = successful ? `${successful} 个企业来源` : '等待岗位同步';
       render();
@@ -297,6 +324,15 @@
     }
   }
   async function navigate(next) {
+    if (next === 'matches' && !me?.user) next = 'community';
+    if (next !== destination) {
+      const url = new URL(location.href);
+      url.searchParams.delete('job');
+      url.searchParams.delete('ask');
+      if (next === 'community') url.searchParams.delete('view');
+      else url.searchParams.set('view', next);
+      history.replaceState(null, '', url);
+    }
     const preserveView = next === destination && !view.classList.contains('is-hidden');
     if (next !== destination && next !== 'community') {
       document.querySelector('.site-shell').scrollTop=0;
@@ -306,25 +342,22 @@
       document.querySelectorAll('[data-stage]').forEach(b=>b.classList.toggle('is-active',b.dataset.stage==='all'));
     }
     destination=next; updateNav();
-    if (next==='community') {
+    if (next === 'community' || next === 'talks' || next === 'matches') {
       hideAllViews();
-      if (!me?.user) { communityGuest.classList.remove('is-hidden'); return; }
-      if (!me.user.profile_complete) { showProfile(); return; }
-      try {
-        await loadMatches(); showResults();
-        if(window.pingoJobContext) {
-          activeFilter = {'技术 / 工程':'开发','AI / 数据':'AI','产品 / 设计':'产品','运营 / 市场':'增长'}[window.pingoJobContext.category] || '全部';
-          document.querySelectorAll('#filterRow .filter-chip').forEach(chip => chip.classList.toggle('is-active', chip.dataset.filter === activeFilter));
-          document.querySelector('#resultsTitle').textContent='一起准备这个机会';
-          document.querySelector('#resultsLead').textContent=`${window.pingoJobContext.company} · ${window.pingoJobContext.title}`;
-          setResultsView('explore');
-          showToast(`一起准备 ${window.pingoJobContext.company} 的机会`);
-        } else {
-          document.querySelector('#resultsTitle').textContent='找个搭子，一起向前';
-          document.querySelector('#resultsLead').textContent='交换真实项目经验。每周一、周三晚 9 点匹配。';
-        }
+      document.querySelector('.site-shell').scrollTop = 0;
+      if (next === 'community') {
+        communityGuest.classList.remove('is-hidden');
+        await window.PingoTalk.home();
+      } else if (next === 'talks') {
+        document.querySelector('#talksView').classList.remove('is-hidden');
+        await window.PingoTalk.inbox();
+      } else if (!me?.user?.profile_complete) {
+        showProfile();
+      } else {
+        showResults();
+        setResultsView('matches');
+        try { await loadMatches(); } catch (error) { showToast(error.message); }
       }
-      catch(error) { showToast(error.message); }
       return;
     }
     if (!preserveView) { hideAllViews(); view.classList.remove('is-hidden'); }
@@ -347,14 +380,18 @@
     }
     if (restoreDetailAfterLogin && selected) openDetail();
     restoreDetailAfterLogin = false;
+    await window.PingoTalk.afterLogin();
   }
   document.querySelectorAll('[data-destination]').forEach(b=>b.addEventListener('click',()=>{
-    if(b.dataset.destination==='community') window.pingoJobContext=null;
+    if (b.dataset.destination === 'community') window.PingoTalk.clearSearch();
     navigate(b.dataset.destination);
   }));
   document.querySelector('#jobLogin').onclick=login;
-  document.querySelector('#joinCommunity').onclick=login;
-  document.querySelector('#bottomCommunity').onclick=()=>navigate('community');
+  document.querySelector('#joinCommunity').onclick = () => window.PingoTalk.recommendations();
+  document.querySelector('#bottomCommunity').onclick = () => {
+    window.PingoTalk.clearSearch();
+    navigate('community');
+  };
   document.querySelector('#jobSources').onclick=()=>{
     openSheet(`<h2 id="sheetTitle">岗位来源</h2><p>国内来自小米、字节跳动招聘官网；海外来自企业 Greenhouse 招聘页。展示近期公开机会，不代表完整招聘列表。</p>${sources.map(s=>`<div class="source-row"><strong>${esc(s.name || s.source)}</strong><small>${s.error?'本轮同步未成功，保留上次数据':`本轮 ${s.count} 个实习岗位${s.complete?'':' · 部分列表'}`}<br />${date(s.checked_at)} 同步</small></div>`).join('')||'<p>尚未完成首次同步。</p>'}<p>岗位会变化，是否仍在招聘及申请要求以企业原站为准。</p>`);
   };
@@ -365,6 +402,10 @@
     document.querySelectorAll('[data-category]').forEach(el=>{el.classList.toggle('is-active',el===b);el.setAttribute('aria-pressed',String(el===b));});render();
   });
   document.querySelectorAll('[data-stage]').forEach(b=>b.onclick=()=>{stage=b.dataset.stage;document.querySelectorAll('[data-stage]').forEach(el=>el.classList.toggle('is-active',el===b));render();});
-  window.PingoJobs={navigate,hide,authChanged,loginCancelled,community:()=>destination==='community',signedOut:()=>{personal=[];pendingAction=null;pendingExperience=null;restoreDetailAfterLogin=false;experienceDrafts.clear();navigate('discover');}};
-  icons(); refresh();
+  window.PingoJobs = {navigate, hide, authChanged, loginCancelled, firstView, community: () => ['community','matches'].includes(destination),
+    signedOut: () => {
+      personal = []; pendingAction = null; pendingExperience = null; restoreDetailAfterLogin = false;
+      experienceDrafts.clear(); window.PingoTalk.reset(); navigate('community');
+    }};
+  icons();
 })();

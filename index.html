@@ -4,25 +4,21 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#f6f8fb" />
-    <meta name="description" content="拼个实习，发现实习机会，也找到一起准备的人。浏览企业公开岗位，收藏机会、记录投递，再和同方向的实习搭子交换经验。" />
+    <meta name="description" content="想换方向，问问做过的人。用项目经历找到愿意交流的人，了解工作日常，也可以浏览实习岗位。" />
     <meta name="robots" content="index,follow,max-image-preview:large" />
     <link rel="canonical" href="https://shixi.seu-link.fit/" />
-    <meta property="og:type" content="website" />
-    <meta property="og:locale" content="zh_CN" />
-    <meta property="og:site_name" content="拼个实习" />
-    <meta property="og:title" content="拼个实习｜发现实习机会，找到一起准备的人" />
-    <meta property="og:description" content="浏览企业公开实习岗位，收藏机会、记录投递，再和同方向的人交换项目经验。" />
+    <meta property="og:type" content="website" /><meta property="og:locale" content="zh_CN" />
+    <meta property="og:site_name" content="拼个实习" /><meta property="og:title" content="拼个实习 · 问问做过的人" />
+    <meta property="og:description" content="带着一个问题，从真实项目经历找到愿意交流的人。" />
     <meta property="og:url" content="https://shixi.seu-link.fit/" />
-    <meta property="og:image" content="https://shixi.seu-link.fit/assets/pingo-mascot.webp" />
-    <meta property="og:image:alt" content="拼个实习的吉祥物" />
-    <meta name="twitter:card" content="summary" />
-    <meta name="twitter:title" content="拼个实习｜发现实习机会，找到一起准备的人" />
-    <meta name="twitter:description" content="发现实习岗位、保存投递进展，和同方向的人一起准备。" />
-    <meta name="twitter:image" content="https://shixi.seu-link.fit/assets/pingo-mascot.webp" />
-    <title>拼个实习｜发现实习机会，找到一起准备的人</title>
+    <meta property="og:image" content="https://shixi.seu-link.fit/assets/pingo-mascot.webp" /><meta property="og:image:alt" content="拼个实习吉祥物" />
+    <meta name="twitter:card" content="summary" /><meta name="twitter:title" content="拼个实习 · 问问做过的人" />
+    <meta name="twitter:description" content="聊聊实习日常和换方向的下一步。" /><meta name="twitter:image" content="https://shixi.seu-link.fit/assets/pingo-mascot.webp" />
+    <title>拼个实习 · 问问做过的人</title>
     <link rel="icon" href="assets/pingo-mascot.webp" />
-    <link rel="stylesheet" href="styles.css?v=20261202.1" />
-    <link rel="stylesheet" href="jobs.css?v=20261202.1" />
+    <link rel="stylesheet" href="styles.css?v=20261202.2" />
+    <link rel="stylesheet" href="jobs.css?v=20261202.2" />
+    <link rel="stylesheet" href="assets/exchange.css?v=20261202.2" />
   </head>
   <body>
     <div class="site-shell">
@@ -32,9 +28,9 @@
           <span>拼个实习</span>
         </button>
         <nav class="workspace-nav" aria-label="主要导航">
-          <button type="button" data-destination="community"><i data-lucide="users"></i><span>找搭子</span></button>
-          <button type="button" data-destination="discover" class="is-active" aria-current="page"><i data-lucide="compass"></i><span>发现实习</span></button>
-          <button type="button" data-destination="saved"><i data-lucide="bookmark"></i><span>我的机会</span><span id="savedCount" class="nav-count is-hidden">0</span></button>
+          <button type="button" data-destination="community" class="is-active" aria-current="page"><i data-lucide="users"></i><span>找搭子</span></button>
+          <button type="button" data-destination="discover"><i data-lucide="compass"></i><span>发现实习</span></button>
+          <button type="button" data-destination="talks"><i data-lucide="messages-square"></i><span>我的</span><span id="incomingCount" class="nav-count is-hidden" aria-label="待回复邀请"></span></button>
         </nav>
         <div class="top-actions">
           <button class="text-button" id="aboutButton" aria-label="了解搭子匹配" title="了解搭子匹配"><i data-lucide="circle-help"></i></button>
@@ -44,7 +40,8 @@
       </header>
 
       <main>
-        <section id="jobsView" class="jobs-workspace" data-mode="discover" aria-labelledby="jobsTitle">
+        <nav id="personalTabs" class="personal-tabs is-hidden" aria-label="我的记录"><button type="button" data-destination="talks">我的交流</button><button type="button" data-destination="saved">我的机会 <span id="savedCount" class="is-hidden"></span></button></nav>
+        <section id="jobsView" class="jobs-workspace is-hidden" data-mode="discover" aria-labelledby="jobsTitle">
           <div class="jobs-intro">
             <div><h1 id="jobsTitle">发现实习</h1><p id="jobsSubtitle">看招聘要求，也看做过的人怎么说。</p></div>
             <div class="brand-companion"><img src="assets/pingo-mascot.webp" width="40" height="40" alt="拼个实习吉祥物" /></div>
@@ -71,39 +68,49 @@
             <section id="jobDetail" class="job-detail" aria-label="岗位详情"><div class="detail-placeholder"><i data-lucide="briefcase-business"></i><h2>新的机会，正在路上</h2><p>岗位同步后会显示在这里。</p></div></section>
           </div>
           <dialog id="jobDialog" class="job-dialog" aria-labelledby="jobDetailTitle"></dialog>
-          <div class="jobs-endnote"><span>岗位来自企业公开招聘页 · 申请以原站为准</span><button type="button" id="bottomCommunity">和同方向的人聊聊<i data-lucide="arrow-up-right"></i></button></div>
+          <div class="jobs-endnote"><span>岗位来自企业公开招聘页 · 申请以原站为准</span><button type="button" id="bottomCommunity">去找愿意分享的人<i data-lucide="arrow-up-right"></i></button></div>
         </section>
-        <section id="communityGuest" class="jobs-workspace is-hidden" aria-labelledby="communityGuestTitle">
-          <div class="jobs-intro"><div><h1 id="communityGuestTitle">找个搭子，一起向前</h1><p>交换真实项目经验。</p></div></div>
-          <div class="jobs-empty guest-community">
-            <img src="assets/pingo-mascot.webp" width="80" height="80" alt="" />
-            <h2>还没有你的匹配</h2>
-            <p>你的档案和匹配仅在登录后可查看。</p>
-            <button type="button" id="joinCommunity">登录并找搭子</button>
-            <button type="button" class="text-button" data-destination="discover">先看实习岗位</button>
+        <section id="communityGuest" class="talk-workspace" aria-labelledby="communityGuestTitle">
+          <div id="sharedQuestion"></div>
+          <div class="talk-hero">
+            <div class="hero-title"><h1 id="communityGuestTitle">想换方向？<br>问问做过的人。</h1><img src="assets/pingo-mascot.webp" alt="" width="58" height="58"></div>
+            <p>找有相关项目经历的人，一对一聊清工作日常和下一步。</p>
+            <form id="findPeopleForm" class="question-search">
+              <label for="talkQuestion">你想弄清什么？</label>
+              <textarea id="talkQuestion" rows="2" maxlength="600" placeholder="比如，增长产品实习生怎么排需求？"></textarea>
+              <div class="question-controls"><span id="questionJob"></span><button type="submit" class="talk-primary">找能回答的人 <i data-lucide="arrow-right"></i></button></div>
+            </form>
           </div>
+          <div class="topic-section"><div class="talk-section-head"><h2 id="topicTitle">大家愿意聊的话题</h2><button id="offerTopic" type="button" class="talk-link">我愿意分享 <i data-lucide="plus"></i></button></div>
+            <div id="topicResults" aria-live="polite"></div>
+          </div>
+          <div class="talk-paths"><button id="joinCommunity" type="button"><i data-lucide="users"></i><span>按我的经历推荐</span><i data-lucide="chevron-right"></i></button>
+            <button type="button" data-destination="discover"><i data-lucide="compass"></i><span>浏览实习岗位</span><i data-lucide="chevron-right"></i></button></div>
+        </section>
+
+        <section id="talksView" class="talk-workspace is-hidden" aria-labelledby="talksTitle">
+          <div class="talk-section-head"><h1 id="talksTitle">我的交流</h1><button type="button" class="talk-link" id="manageTopic">我的分享话题</button></div>
+          <div id="talkInbox" aria-live="polite"></div>
         </section>
 
         <section class="profile-view is-hidden" id="profileView" aria-labelledby="profileTitle">
           <div class="profile-intro">
             <div>
-              <h1 id="profileTitle">先入池</h1>
-              <p>写一句你想交流的内容。进池后，周一、周三晚上 9 点匹配。</p>
+              <h1 id="profileTitle">按经历找搭子</h1>
+              <p>写一句做过的事、想问的问题，也可以只写其中一个。</p>
             </div>
           </div>
           <form class="profile-card" id="profileForm">
-            <label for="profileIntro">用一句话介绍你想交流的内容</label>
-            <textarea id="profileIntro" name="intro" class="intro-draft intro-draft-compact" required rows="3" placeholder="例如：做过 AI 产品，想找 Agent 项目经验聊聊"></textarea>
-            <p class="profile-guide">写做过什么或想聊什么都可以，不用完整简历。</p>
-            <label class="remember-row" for="profileContentConsent">
-              <input id="profileContentConsent" type="checkbox" />
-              我确认不含他人隐私或未公开业务信息
-            </label>
+            <div id="introStep"><label for="profileIntro">我的经历或问题</label>
+              <textarea id="profileIntro" class="intro-draft intro-draft-compact" name="intro" rows="2" maxlength="2000" placeholder="我做过 SQL 留存分析，想知道增长产品怎么排需求。"></textarea></div>
+            <div id="intentReview" class="is-hidden">
+              <label for="offerReview">我做过</label><textarea id="offerReview" rows="2" maxlength="2000" placeholder="可以留空"></textarea>
+              <label for="askReview">我想请教</label><textarea id="askReview" rows="2" maxlength="2000" placeholder="可以留空"></textarea>
+              <label class="remember-row"><input type="checkbox" id="allowPoolAsk">允许其他已登录的人按经历找到我并提问</label>
+              <label class="remember-row"><input type="checkbox" id="profileContentConsent">我同意向参加推荐的成员展示这份资料，已去除隐私和未公开信息</label>
+            </div>
             <p class="form-error" id="profileError" role="alert"></p>
-            <button class="primary-button" type="submit" id="profileSubmit">
-              <span>加入匹配池</span>
-              <span class="arrow" aria-hidden="true">→</span>
-            </button>
+            <button class="primary-button" type="submit" id="profileSubmit"><span>整理我的介绍</span><span class="arrow" aria-hidden="true">→</span></button>
           </form>
         </section>
 
@@ -111,10 +118,16 @@
           <div class="profile-intro">
             <div>
               <h1 id="archiveTitle">我的档案</h1>
-              <p>学校只作为匹配信号，不会公开展示。同城会进入默认匹配。</p>
+              <p>推荐会参考你做过的事，以及你现在想弄清的问题。</p>
             </div>
           </div>
           <form class="profile-card" id="archiveForm">
+            <label for="archiveExperience">我做过</label>
+            <textarea id="archiveExperience" name="experience" class="intro-draft intro-draft-compact" rows="2" maxlength="2000" placeholder="做过什么项目、能分享什么"></textarea>
+            <label for="archiveLooking">我想请教</label>
+            <textarea id="archiveLooking" name="looking_for" class="intro-draft intro-draft-compact" rows="2" maxlength="2000" placeholder="想向做过的人问什么"></textarea>
+            <label for="archiveAskScope">谁可以向我提问</label><select id="archiveAskScope"><option value="matches">本轮推荐中的人</option><option value="pool">按经历找到我的已登录用户</option><option value="off">暂停池内邀请</option></select>
+            <details class="archive-options"><summary>补充个人资料和标签（选填）</summary>
             <div class="profile-grid">
               <div>
                 <label for="archiveName">称呼</label>
@@ -138,18 +151,15 @@
               </div>
               <div>
                 <label for="archiveSchool">学校 <span>不公开展示</span></label>
-                <input id="archiveSchool" name="school" placeholder="仅用于背景相近匹配" />
+                <input id="archiveSchool" name="school" placeholder="仅自己可见" />
               </div>
             </div>
-            <label for="archiveExperience">我的经历与项目</label>
-            <textarea id="archiveExperience" name="experience" class="intro-draft" placeholder="做过什么项目、能分享什么"></textarea>
-            <label for="archiveLooking">我想找的人 / 想学习的项目</label>
-            <textarea id="archiveLooking" name="looking_for" class="intro-draft" placeholder="想找谁，或想补上哪一块"></textarea>
-            <label class="same-city-row"><input type="checkbox" id="archiveSameCity" checked /> 优先同城（所有人默认享受同城加权）</label>
+            <label class="same-city-row"><input type="checkbox" id="archiveSameCity" checked /> 同样适合时优先推荐同城成员</label>
             <p class="chip-label">擅长标签</p>
             <div class="filter-row profile-tags" id="archiveSkillTags" aria-label="擅长标签"></div>
             <p class="chip-label">想学习的标签</p>
             <div class="filter-row profile-tags" id="archiveLearnTags" aria-label="想学习的标签"></div>
+            </details>
             <p class="form-error" id="archiveError" role="alert"></p>
             <button class="primary-button" type="submit">
               <span>保存档案</span>
@@ -161,10 +171,10 @@
         <section class="results-view is-hidden" id="resultsView" aria-labelledby="resultsTitle">
           <div class="results-intro">
             <div>
-              <h1 id="resultsTitle">今晚的匹配池</h1>
-              <p id="resultsLead">不配看起来像你的人。周一、周三晚上 9 点各给一批。</p>
+              <h1 id="resultsTitle">按经历推荐</h1>
+              <p id="resultsLead">先看看对方做过什么，再决定想问的问题。</p>
             </div>
-            <span class="sample-label" id="dataLabel">攒人中</span>
+            <button class="talk-link" type="button" data-destination="community">回到话题</button>
           </div>
 
           <div class="view-tabs" role="tablist" aria-label="结果视图">
@@ -176,22 +186,7 @@
             <div class="match-deck" id="matchDeck"></div>
             <div class="match-carousel-indicator is-hidden" id="matchCarouselIndicator" aria-label="匹配卡片进度"></div>
 
-            <section class="invite-strip" id="inviteStrip">
-              <div class="invite-visual" aria-hidden="true">
-                <img src="assets/pingo-mascot.webp" alt="" />
-              </div>
-              <div class="invite-copy">
-                <h2>喊一个朋友进池</h2>
-                <p>朋友完成注册后一起等下次匹配。人越多，越容易配到能互相教的。</p>
-              </div>
-              <div class="invite-action">
-                <div class="code-box">
-                  <span>我的邀请码</span>
-                  <strong id="referralCode">—</strong>
-                </div>
-                <button class="primary-button" id="shareButton"><span>邀请朋友</span><span class="arrow" aria-hidden="true">↗</span></button>
-              </div>
-            </section>
+            <div class="question-followup"><button type="button" id="shareQuestionFromMatches" class="talk-link">请朋友回答我的问题 <i data-lucide="share-2"></i></button></div>
           </section>
 
           <section class="explore-panel is-hidden" id="explorePanel" role="tabpanel" aria-labelledby="exploreTab">
@@ -239,7 +234,7 @@
       </main>
 
       <footer>
-        <span>拼个实习 · 发现机会，一起向前</span>
+        <span>拼个实习 · 问问做过的人</span>
         <span class="footer-links">
           <a href="/about">关于拼个实习</a>
           <a href="https://beian.miit.gov.cn/" target="_blank" rel="noreferrer">滇ICP备2026016263号-1</a>
@@ -259,7 +254,7 @@
       <button type="button" id="closeLogin" class="icon-command auth-close" aria-label="关闭登录" title="关闭登录"><i data-lucide="x" aria-hidden="true"></i></button>
       <form id="loginForm" novalidate>
         <h2 id="loginTitle">邮箱登录</h2>
-        <p id="loginHint">验证邮箱后，保存收藏与投递进展。</p>
+        <p id="loginHint">验证邮箱后继续。</p>
         <label for="email">邮箱</label>
         <input id="email" name="email" type="email" autocomplete="email" placeholder="name@example.com" required aria-describedby="formError" />
         <div id="codeField" class="is-hidden">
@@ -278,7 +273,8 @@
 
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <script src="assets/lucide.min.js"></script>
-    <script src="app.js?v=20261202.1"></script>
-    <script src="jobs.js?v=20261202.1"></script>
+    <script src="app.js?v=20261202.2"></script>
+    <script src="assets/exchange.js?v=20261202.2"></script>
+    <script src="jobs.js?v=20261202.2"></script>
   </body>
 </html>

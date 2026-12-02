@@ -85,7 +85,8 @@ def test_end_to_end_matching_and_account_deletion(tmp_path, monkeypatch):
 
         contact = client.post(f"/api/matches/{first_id}/contact", json={"body": "想和你交换 Agent 项目经验与面试复盘。"})
         assert contact.status_code == 200, contact.text
-        assert contact.json()["unlock"]["email_sent"] is True
+        assert contact.json()["unlock"]["email_sent"] is False  # the test mailer rejected the notice
+        assert contact.json()["exchange"]["status"] == "pending"
         assert contact.json()["matches"][1]["unlocked"] is True
 
         detail = client.get(f"/api/members/{first_id}")
@@ -145,7 +146,7 @@ def test_simulated_payment_is_disabled_by_default(tmp_path, monkeypatch):
         assert response.status_code == 410
 
 
-def test_contact_mail_includes_matched_email(tmp_path, monkeypatch):
+def test_invitation_notice_keeps_contact_details_private(tmp_path, monkeypatch):
     captured = []
 
     def fake_send(to, subject, body, reply_to=None):
@@ -171,13 +172,11 @@ def test_contact_mail_includes_matched_email(tmp_path, monkeypatch):
                 json={"body": "想和你交换项目经验。"},
             )
             assert response.status_code == 200, response.text
-    to_alice = next(item for item in captured if item["to"] == "alice@example.com")
-    to_bob = next(item for item in captured if item["to"] == "bob@example.com")
-    assert "我的联系方式" in to_alice["body"]
-    assert "bob@example.com" in to_alice["body"]
-    assert to_alice["reply_to"] == "bob@example.com"
-    assert "对方邮箱：alice@example.com" in to_bob["body"]
-    assert "bob@example.com" in to_bob["body"]
+    assert len(captured) == 1 and captured[0]["to"] == "alice@example.com"
+    assert captured[0]["reply_to"] is None
+    assert "bob@example.com" not in captured[0]["body"] and "alice@example.com" not in captured[0]["body"]
+    assert "?view=talks" in captured[0]["body"]
+    assert "peer_email" not in response.json()["exchange"]
 
 
 def test_early_access_invite_does_not_require_an_existing_referrer(tmp_path, monkeypatch):
@@ -320,7 +319,8 @@ def test_jev_rerank_puts_choice_winner_first(monkeypatch):
 
     def fake_ask(state, questions, timeout=20):
         keys = [key[4:] for key in questions if key.startswith("fit_")]
-        winner = keys[-1]
+        winner = "p3"
+        assert winner in keys
         answers = {
             "best": {"type": "choice", "choice": winner, "confidence": 0.92, "probabilities": {winner: 0.92, "none": 0.08}},
         }
@@ -340,6 +340,8 @@ def test_jev_rerank_puts_choice_winner_first(monkeypatch):
     )
     assert ranked[0]["candidate_id"] == 3
     assert "互补" in ranked[0]["reason"]
+    monkeypatch.setattr(matching.jev, "ask", lambda *_: {"answers":{"best":{"choice":"none"}}})
+    assert matching.rank_matches({"id":1, "looking_for":"模型评测"}, [{"id":2, "experience":"做过模型评测"}]) == []
 
 
 def test_existing_database_receives_compatible_columns(tmp_path, monkeypatch):

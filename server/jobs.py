@@ -32,6 +32,14 @@ def create_router(current_user):
             rows = conn.execute('SELECT j.*, a.saved, a.stage FROM job_actions a JOIN jobs j ON j.id=a.job_id WHERE a.user_id=?', (user['id'],)).fetchall()
         return {'jobs': [dict(row) for row in rows]}
 
+    @router.get('/api/jobs/{job_id}')
+    def linked_job(job_id: str):
+        with connect() as conn:
+            row = conn.execute('SELECT * FROM jobs WHERE id=?', (job_id,)).fetchone()
+        if not row:
+            raise HTTPException(404, '这个岗位已移除')
+        return dict(row)
+
     @router.patch('/api/jobs/{job_id}/action')
     def update_action(job_id: str, body: JobAction, user=Depends(current_user)):
         with connect() as conn:

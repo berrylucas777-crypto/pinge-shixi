@@ -56,6 +56,8 @@ def test_tracking_is_private_persistent_and_survives_job_expiry(tmp_path, monkey
         store_board('figma', {'jobs': []}, '2026-10-25')
         assert client.get('/api/jobs').json()['jobs'] == []
         assert client.get('/api/jobs/mine').json()['jobs'][0]['active'] == 0
+        assert client.get('/api/jobs/figma:1').json()['active'] == 0
+        assert client.get('/api/jobs/missing').status_code == 404
         client.post('/api/auth/logout')
         login_verified(client, 'jobs-two@example.com')
         assert client.get('/api/jobs/mine').json()['jobs'] == []

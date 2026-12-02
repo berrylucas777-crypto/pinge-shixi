@@ -24,7 +24,6 @@ const exploreTab = document.querySelector('#exploreTab');
 const memberSearch = document.querySelector('#memberSearch');
 const matchDeck = document.querySelector('#matchDeck');
 const memberRowsEl = document.querySelector('#memberRows');
-const referralCodeEl = document.querySelector('#referralCode');
 const matchCarouselIndicator = document.querySelector('#matchCarouselIndicator');
 const filterCity = document.querySelector('#filterCity');
 const filterGrade = document.querySelector('#filterGrade');
@@ -120,6 +119,7 @@ function setAuth(nextToken) {
 function hideAllViews() {
   window.PingoJobs?.hide();
   communityGuest.classList.add('is-hidden');
+  document.querySelector('#talksView').classList.add('is-hidden');
   profileView.classList.add('is-hidden');
   archiveView.classList.add('is-hidden');
   resultsView.classList.add('is-hidden');
@@ -139,8 +139,11 @@ function updateLoginControls() {
   document.querySelector('#changeLoginEmail').disabled = loginBusy;
 }
 
-function showLogin() {
+let loginPurpose = '验证邮箱后继续。';
+function showLogin(purpose = '验证邮箱后继续。') {
   if (loginDialog.open) return;
+  loginPurpose = purpose;
+  if (!awaitingCode) document.querySelector('#loginHint').textContent = loginPurpose;
   if (!infoSheet.classList.contains('is-hidden')) closeSheet();
   loginTrigger = document.activeElement;
   const shell = document.querySelector('.site-shell');
@@ -164,8 +167,11 @@ function closeLogin(completed = false) {
   loginDialog.close();
   document.body.style.overflow = loginScrollLock.body;
   document.querySelector('.site-shell').style.overflow = loginScrollLock.shell;
-  if (!completed) window.PingoJobs?.loginCancelled();
-  if (!document.querySelector('#jobDialog').open && loginTrigger?.isConnected) loginTrigger.focus({preventScroll:true});
+  if (!completed) {
+    window.PingoJobs?.loginCancelled();
+    window.PingoTalk?.cancelLogin();
+  }
+  if (!document.querySelector('#jobDialog').open && infoSheet.classList.contains('is-hidden') && loginTrigger?.isConnected) loginTrigger.focus({preventScroll:true});
 }
 
 function resetLoginCode() {
@@ -174,7 +180,7 @@ function resetLoginCode() {
   formError.textContent = '';
   emailInput.removeAttribute('aria-invalid');
   otpInput.removeAttribute('aria-invalid');
-  document.querySelector('#loginHint').textContent = '验证邮箱后，保存收藏与投递进展。';
+  document.querySelector('#loginHint').textContent = loginPurpose;
   updateLoginControls();
 }
 
@@ -232,12 +238,18 @@ function renderTags(containerId, selected, attr) {
 
 function fillProfileForm() {
   const user = me?.user || {};
-  if (profileForm.profileIntro) profileForm.profileIntro.value = user.intro || user.experience || user.looking_for || '';
+  profileForm.profileIntro.value = user.intro || window.PingoTalk.currentQuestion() || user.experience || user.looking_for || '';
+  document.querySelector('#introStep').classList.remove('is-hidden');
+  document.querySelector('#intentReview').classList.add('is-hidden');
+  document.querySelector('#profileSubmit span').textContent = '整理我的介绍';
+  profileError.textContent = '';
+  document.querySelector('#allowPoolAsk').checked = user.ask_scope === 'pool';
 }
 
 function fillArchiveForm() {
   const user = me?.user || {};
   archiveForm.archiveName.value = user.name || '';
+  document.querySelector('#archiveAskScope').value = user.ask_scope || 'matches';
   archiveForm.archiveRole.value = user.role || '';
   archiveForm.archiveCity.value = user.city || '';
   archiveForm.archiveGrade.value = user.grade || '';
@@ -252,10 +264,6 @@ function fillArchiveForm() {
   renderTags('#archiveLearnTags', selectedLearnTags, 'learn');
 }
 
-function contactCta(person, contacted) {
-  return contacted ? '已发出认识邮件' : '发一封认识邮件';
-}
-
 function hintHtml(person) {
   const hints = [];
   if (person.same_city) hints.push('同城');
@@ -265,7 +273,7 @@ function hintHtml(person) {
 
 function renderMatchCarousel() {
   if (!matchCarouselIndicator) return;
-  const cards = [...matchDeck.querySelectorAll('.match-card')].slice(0, 3);
+  const cards = [...matchDeck.querySelectorAll('.match-card')];
   if (cards.length < 2) {
     matchCarouselIndicator.innerHTML = '';
     matchCarouselIndicator.classList.add('is-hidden');
@@ -325,75 +333,16 @@ function renderPoolRally(data) {
 }
 
 function poolWaitCard() {
-  const count = Number(pool.count || 0);
-  const when = formatCountdown(pool.next_match_at) || pool.next_match_label || '下次 21:00';
-  const pass = me?.pool_pass;
-  if (pass?.paused) {
-    return `
-      <article class="match-card is-active pool-wait">
-        <p class="pool-kicker">这 4 轮用完了</p>
-        <h2>去邮箱点确认，才能再进接下来 4 轮。</h2>
-        <p>不确认的话，不会再被配出去，也不会再配到你。确认信会连着发 3 天。</p>
-        <button class="primary-button" id="renewPool" type="button"><span>我已确认，再参加 4 轮</span><span class="arrow">→</span></button>
-      </article>
-    `;
+  if (me?.pool_pass?.paused) {
+    return '<article class="match-card pool-wait"><h2>这轮推荐已结束</h2><p>可以继续逛公开话题，或重新参加接下来的四轮推荐。</p><button id="renewPool" class="talk-link">继续参加推荐</button></article>';
   }
-  const left = pass ? `这 4 轮还剩 ${pass.rounds_left} 次。` : '';
-  const early = me?.user?.profile_complete
-    ? '<button class="text-button early-match-button" id="earlyMatch" type="button">现在就要匹配</button>'
-    : '';
-  return `
-    <article class="match-card is-active pool-wait">
-      <p class="pool-kicker">${escapeHtml(pool.schedule_label || '每周一、周三 21:00')}</p>
-      <h2>现在已经有 ${count} 人参与进来，就差你了。</h2>
-      <p>${left}配的是能互相教的人。距离下次还有 ${escapeHtml(when)}。</p>
-      <div class="pool-meter"><strong>${count}</strong> 人已进池</div>
-      ${early}
-    </article>
-  `;
-}
-
-function earlyMatchHint() {
-  const count = Number(pool.count || 0);
-  const hint = pool.early_match;
-  if (hint?.text) return hint;
-  if (count > 25) return { level: 'ready', count, text: '现在匹配人数充足，可以提前优先匹配。' };
-  if (count >= 10) return { level: 'choice', count, text: `池里现在有 ${count} 人。可以现在配，也可以再等等，人会更多。` };
-  return { level: 'wait', count, text: `池里现在只有 ${count} 人。建议再等等，周一、周三晚上人会多一些。` };
-}
-
-function openEarlyMatchSheet() {
-  const hint = earlyMatchHint();
-  const nowLabel = '现在就配';
-  const nowSecondary = '还是现在配';
-  let actions = '';
-  if (hint.level === 'ready') {
-    actions = `
-      <button class="primary-button" id="confirmEarlyMatch" type="button"><span>${nowLabel}</span><span class="arrow">→</span></button>
-      <button class="text-button early-dismiss" id="waitForPool" type="button">再等等</button>
-    `;
-  } else if (hint.level === 'choice') {
-    actions = `
-      <button class="primary-button" id="confirmEarlyMatch" type="button"><span>${nowLabel}</span><span class="arrow">→</span></button>
-      <button class="text-button early-dismiss" id="waitForPool" type="button">再等等，人会更多</button>
-    `;
-  } else {
-    actions = `
-      <button class="primary-button" id="waitForPool" type="button"><span>再等等</span><span class="arrow">→</span></button>
-      <button class="text-button early-dismiss" id="confirmEarlyMatch" type="button">${nowSecondary}</button>
-    `;
-  }
-  openSheet(`
-    <h2 id="sheetTitle">现在就要匹配</h2>
-    <p>${escapeHtml(hint.text)}</p>
-    ${actions}
-  `);
-  document.querySelector('#waitForPool')?.addEventListener('click', closeSheet);
-  document.querySelector('#confirmEarlyMatch')?.addEventListener('click', confirmEarlyMatch);
+  return '<article class="match-card pool-wait"><h2>这次还没有合适的推荐</h2><p>可以先看看池内成员做过的项目。下一轮推荐在 ' +
+    escapeHtml(pool.next_match_label || '周一或周三 21:00') + '。</p><div class="question-tools"><button type="button" id="exploreNow" class="talk-primary">浏览池内经历</button>' +
+    (pool.count >= 2 ? '<button type="button" id="earlyMatch" class="talk-link">现在试试推荐</button>' : '') + '</div></article>';
 }
 
 async function confirmEarlyMatch() {
-  const button = document.querySelector('#confirmEarlyMatch');
+  const button = document.querySelector('#earlyMatch');
   if (button) button.disabled = true;
   try {
     const data = await api('/api/matches/early', { method: 'POST' });
@@ -402,7 +351,6 @@ async function confirmEarlyMatch() {
       me = { ...me, pool: data.pool };
       renderPoolRally(data.pool);
     }
-    closeSheet();
     renderMatches();
     showToast(matches.length ? '已经按现在的池子配好了' : '现在还配不到人，先等等');
   } catch (error) {
@@ -428,83 +376,35 @@ async function renewPool() {
 }
 
 function renderMatches() {
-  const codeEl = document.querySelector('#referralCode');
-  if (codeEl) codeEl.textContent = me?.user?.referral_code || '—';
-  const dataLabel = document.querySelector('#dataLabel');
-  if (dataLabel) dataLabel.textContent = matches.length ? '本轮匹配' : '攒人中';
   const lead = document.querySelector('#resultsLead');
-  if (lead && me?.pool_pass) {
-    lead.textContent = me.pool_pass.paused
-      ? '这 4 轮用完了。去邮箱点确认，才能再进接下来 4 轮。'
-      : `这 4 轮还剩 ${me.pool_pass.rounds_left} 次。周一、周三晚上 9 点各配一次。`;
-  }
+  lead.textContent = me?.user?.looking_for ? '我想请教 · ' + me.user.looking_for : '从做过的项目，找到值得聊的人。';
   matchDeck.classList.toggle('has-five', matches.length >= 5);
   if (!matches.length) {
     matchDeck.innerHTML = poolWaitCard();
     document.querySelector('#renewPool')?.addEventListener('click', renewPool);
-    document.querySelector('#earlyMatch')?.addEventListener('click', openEarlyMatchSheet);
+    document.querySelector('#earlyMatch')?.addEventListener('click', confirmEarlyMatch);
+    document.querySelector('#exploreNow')?.addEventListener('click', () => setResultsView('explore'));
     renderMatchCarousel();
     return;
   }
   matchDeck.innerHTML = matches.map((item, index) => {
     const person = item.person;
     const tags = (item.shared_tags || person.tags || []).map((tag) => `<span>${escapeHtml(tag)}</span>`).join('');
-    const meta = [person.role, person.city, person.grade].filter(Boolean).join(' · ');
-    if (index === 0) {
-      return `
-        <article class="match-card is-active" data-id="${person.id}" data-index="0">
-          <div class="match-topline">
-            <span class="match-number">第 ${item.rank || 1} 位</span>
-            <span class="match-score"><strong>${item.score}%</strong> 匹配</span>
-          </div>
-          <div class="person-row">
-            <div class="person-avatar tone-${escapeHtml(person.tone)}">${escapeHtml(person.letter)}</div>
-            <div>
-              <h2>${escapeHtml(person.name)}</h2>
-              <p>${escapeHtml(meta)}</p>
-              ${hintHtml(person)}
-            </div>
-          </div>
-          <div class="match-reason">
-            <p>${escapeHtml(item.reason)}</p>
-          </div>
-          <div class="tag-row">${tags}</div>
-          <div class="exchange-grid">
-            <div><span>他可以分享</span><p>${escapeHtml(item.can_share)}</p></div>
-            <div><span>他想了解</span><p>${escapeHtml(item.wants)}</p></div>
-          </div>
-          <button class="primary-button contact-button" data-id="${person.id}" data-name="${escapeHtml(person.name)}" ${item.contacted ? 'disabled' : ''}>
-            <span>${contactCta(person, item.contacted)}</span>
-            <span class="arrow" aria-hidden="true">→</span>
-          </button>
-        </article>
-      `;
-    }
+    const meta = [person.role && '意向 ' + person.role, person.city, person.grade].filter(Boolean).join(' · ');
+    const requested = window.PingoTalk.pendingFor(person.id);
     return `
-      <article class="match-card is-unlocked" data-id="${person.id}" data-index="${index}" tabindex="0" role="button">
-        <div class="locked-preview preview-${escapeHtml(person.tone)}">
-          <span>${item.score}%</span>
-          <div class="blur-avatar tone-${escapeHtml(person.tone)}">${escapeHtml(person.letter)}</div>
-          <h2>${escapeHtml(person.name)}</h2>
-          <p>${escapeHtml(person.role)}</p>
-        </div>
-      </article>
-    `;
-  }).join('') || `<div class="empty-members">写下经历后即可生成匹配。</div>`;
-
-  matchDeck.querySelectorAll('.contact-button').forEach((button) => {
-    button.addEventListener('click', () => openContact(Number(button.dataset.id), button.dataset.name));
-  });
-  matchDeck.querySelectorAll('.match-card[data-id]').forEach((card) => {
-    if (card.classList.contains('is-active')) return;
-    const open = () => openPersonDetail(Number(card.dataset.id));
-    card.addEventListener('click', open);
-    card.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault();
-        open();
-      }
-    });
+      <article class="match-card exchange-match" data-id="${person.id}">
+        <div class="match-topline"><span class="match-number">经历推荐 ${index + 1}</span></div>
+        <div class="person-row"><div class="person-avatar tone-${escapeHtml(person.tone)}">${escapeHtml(person.letter)}</div><div><h2>${escapeHtml(person.name)}</h2><p>${escapeHtml(meta)}</p></div></div>
+        <div class="exchange-grid"><div><span>对方做过</span><p>${escapeHtml(item.can_share || '尚未补充')}</p></div>
+        ${item.wants ? '<div><span>对方想请教</span><p>' + escapeHtml(item.wants) + '</p></div>' : ''}</div>
+        <p class="match-evidence">${escapeHtml(item.reason)}</p><div class="tag-row">${tags}</div>
+        <button type="button" class="primary-button contact-button" data-id="${person.id}">${requested ? '查看已发邀请' : '问一个具体问题'} <span aria-hidden="true">→</span></button>
+      </article>`;
+  }).join('');
+  matchDeck.querySelectorAll('.contact-button').forEach(button => {
+    const person = matches.find(row => row.person.id === Number(button.dataset.id)).person;
+    button.onclick = () => window.PingoTalk.askPerson(person.id, person.name, person.experience);
   });
   renderMatchCarousel();
 }
@@ -595,50 +495,6 @@ async function enterApp(payload) {
   showResults();
 }
 
-function openContact(id, name) {
-  const match = matches.find((item) => item.person.id === id);
-  const person = match?.person || {};
-  const personName = name || person.name || '搭子';
-  const overlap = (match?.shared_tags || []).slice(0, 2).join('、') || '实习方向';
-  const context = window.pingoJobContext;
-  const draft = context
-    ? `Hi ${personName}，\n\n我正在了解 ${context.company} 的 ${context.title}，想找同方向的人一起交流项目和面试准备。\n岗位链接：${context.url}\n\n你有兴趣一起聊聊吗？`
-    : `Hi ${personName}，\n\n我在「拼个实习」看到我们在${overlap}上很匹配。我目前在做 ${me.user.role || '实习项目'}，很想和你交换一下工作流、项目细节和面试准备经验。\n\n如果你愿意，我们可以先约 20 分钟线上聊聊。`;
-  openSheet(`
-    <h2 id="sheetTitle">先发一封不尴尬的邮件</h2>
-    <p>已经根据你们的共同点写好开场，你可以直接修改。</p>
-    <textarea class="email-draft" id="emailDraft">${escapeHtml(draft)}</textarea>
-    <p class="sheet-note">发出去后，对方会看到你的登录邮箱 ${escapeHtml(me?.user?.email || '')}，可以直接回信。</p>
-    <button class="primary-button" id="sendEmail"><span>发送认识邮件</span><span class="arrow">→</span></button>
-  `);
-  document.querySelector('#sendEmail').addEventListener('click', async () => {
-    const body = document.querySelector('#emailDraft').value;
-    try {
-      const result = await api(`/api/matches/${id}/contact`, { method: 'POST', body: JSON.stringify({ body }) });
-      matches = result.matches || matches;
-      renderMatches();
-      if (!result.sent) {
-        try {
-          await navigator.clipboard.writeText(body);
-          closeSheet();
-          showToast('邮件未发送，草稿已复制');
-        } catch {
-          showToast('邮件未发送，请保留或手动复制草稿');
-        }
-      } else {
-        closeSheet();
-        showToast('认识邮件已发出');
-      }
-    } catch (error) {
-      showToast(error.message);
-    }
-  });
-}
-
-function openCandidate(id) {
-  openPersonDetail(id);
-}
-
 function openReport(id, name) {
   openSheet(`
     <h2 id="sheetTitle">举报资料</h2>
@@ -676,14 +532,14 @@ function openReport(id, name) {
 }
 
 function personSheetHtml(person, extra = '') {
-  const meta = [person.role, person.city, person.grade, person.major].filter(Boolean).join(' · ');
+  const meta = [person.role && '意向 ' + person.role, person.city, person.grade, person.major].filter(Boolean).join(' · ');
   return `
     <h2 id="sheetTitle">${escapeHtml(person.name)}</h2>
     <p>${escapeHtml(meta)}</p>
     ${hintHtml(person)}
-    ${person.experience ? `<p><strong>经历与项目：</strong>${escapeHtml(person.experience)}</p>` : ''}
-    ${person.looking_for ? `<p><strong>想找 / 想学：</strong>${escapeHtml(person.looking_for)}</p>` : ''}
-    ${person.skills ? `<p><strong>擅长：</strong>${escapeHtml(person.skills)}</p>` : ''}
+    ${person.experience ? `<p><strong>做过的项目 </strong>${escapeHtml(person.experience)}</p>` : ''}
+    ${person.looking_for ? `<p><strong>想请教 </strong>${escapeHtml(person.looking_for)}</p>` : ''}
+    ${person.skills && person.skills !== person.experience ? `<p><strong>擅长 </strong>${escapeHtml(person.skills)}</p>` : ''}
     ${extra}
     <button class="text-button report-button" type="button">举报这份资料</button>
   `;
@@ -694,27 +550,14 @@ async function openPersonDetail(id) {
     const data = await api(`/api/members/${id}`);
     const person = data.person;
     const match = matches.find((item) => item.person.id === id);
-    const extra = match
-      ? `<p><strong>为什么匹配：</strong>${escapeHtml(match.reason)}</p>
-         <button class="primary-button candidate-contact"><span>${contactCta(person, match.contacted)}</span><span class="arrow">→</span></button>`
-      : `<button class="primary-button explore-match-button"><span>看看我们是否适合拼</span><span class="arrow">→</span></button>`;
+    const open = person.ask_scope === 'pool' || (match && person.ask_scope !== 'off');
+    const extra = open
+      ? '<button type="button" class="primary-button candidate-contact">问一个具体问题 →</button>'
+      : '<p class="sheet-note">' + (person.ask_scope === 'off' ? '对方暂停了池内邀请。' : '对方仅接收本轮推荐成员的问题。') + '</p>';
     openSheet(personSheetHtml(person, extra));
     document.querySelector('.candidate-contact')?.addEventListener('click', () => {
       closeSheet();
-      openContact(id, person.name);
-    });
-    document.querySelector('.explore-match-button')?.addEventListener('click', async () => {
-      try {
-        const result = await api(`/api/members/${id}/prefer`, { method: 'POST' });
-        matches = result.matches || matches;
-        closeSheet();
-        setResultsView('matches');
-        renderMatches();
-        document.querySelector('#matchDeck').scrollIntoView({ behavior: 'smooth', block: 'start' });
-        showToast('已加入下一轮匹配偏好');
-      } catch (error) {
-        showToast(error.message);
-      }
+      window.PingoTalk.askPerson(id, person.name, person.experience);
     });
     document.querySelector('.report-button')?.addEventListener('click', () => openReport(id, person.name));
   } catch (error) {
@@ -818,21 +661,30 @@ otpInput.addEventListener('input', () => {
 profileForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   profileError.textContent = '';
+  const review = document.querySelector('#intentReview');
+  const submit = document.querySelector('#profileSubmit');
+  submit.disabled = true;
   try {
-    me = await api('/api/me/onboard', {
-      method: 'POST',
-      body: JSON.stringify({
-        experience: profileForm.profileIntro.value.trim(),
-        looking_for: profileForm.profileIntro.value.trim(),
-        intro: profileForm.profileIntro.value.trim(),
-        content_confirmed: document.querySelector('#profileContentConsent')?.checked === true,
-      }),
-    });
-    if (window.PingoJobs) await window.PingoJobs.navigate('community');
-    else { await loadMatches(); showResults(); }
-  } catch (error) {
-    profileError.textContent = error.message;
-  }
+    const intro = profileForm.profileIntro.value.trim();
+    if (review.classList.contains('is-hidden')) {
+      const {profile} = await api('/api/me/parse-intro', {method:'POST',body:JSON.stringify({text:intro})});
+      document.querySelector('#offerReview').value = profile.experience;
+      document.querySelector('#askReview').value = profile.looking_for;
+      document.querySelector('#introStep').classList.add('is-hidden');
+      review.classList.remove('is-hidden');
+      submit.querySelector('span').textContent = '确认并查看推荐';
+      document.querySelector('#offerReview').focus();
+      return;
+    }
+    me = await api('/api/me/onboard', {method:'POST',body:JSON.stringify({
+      intro, experience:document.querySelector('#offerReview').value.trim(),
+      looking_for:document.querySelector('#askReview').value.trim(),
+      ask_scope:document.querySelector('#allowPoolAsk').checked ? 'pool' : 'matches',
+      content_confirmed:document.querySelector('#profileContentConsent').checked,
+    })});
+    await window.PingoJobs.navigate('matches');
+  } catch (error) { profileError.textContent = error.message; }
+  finally { submit.disabled = false; }
 });
 
 archiveForm.addEventListener('submit', async (event) => {
@@ -850,6 +702,7 @@ archiveForm.addEventListener('submit', async (event) => {
         school: archiveForm.archiveSchool.value.trim(),
         experience: archiveForm.archiveExperience.value.trim(),
         looking_for: archiveForm.archiveLooking.value.trim(),
+        ask_scope: document.querySelector('#archiveAskScope').value,
         prefer_same_city: archiveForm.archiveSameCity.checked,
         tags: selectedTags,
         learn_tags: selectedLearnTags,
@@ -857,8 +710,7 @@ archiveForm.addEventListener('submit', async (event) => {
         wants: archiveForm.archiveLooking.value.trim().slice(0, 80),
       }),
     });
-    await loadMatches();
-    showResults();
+    await window.PingoJobs.navigate('matches');
     showToast('档案已保存');
   } catch (error) {
     archiveError.textContent = error.message;
@@ -886,36 +738,23 @@ document.querySelector('#archiveLearnTags').addEventListener('click', (event) =>
   renderTags('#archiveLearnTags', selectedLearnTags, 'learn');
 });
 
-document.querySelector('#brandButton').addEventListener('click', () => window.PingoJobs?.navigate('discover'));
+document.querySelector('#brandButton').addEventListener('click', () => { window.PingoTalk.clearSearch(); window.PingoJobs.navigate('community'); });
 matchesTab.addEventListener('click', () => setResultsView('matches'));
 exploreTab.addEventListener('click', () => setResultsView('explore'));
 
 document.querySelector('#aboutButton').addEventListener('click', () => {
-  openSheet(`
-    <h2 id="sheetTitle">怎么配对</h2>
-    <p>不找跟你一模一样的人。找能跟你换项目经验的人。</p>
-    <ol>
-      <li><div><strong>先写清楚</strong><br><span>做过什么、想补什么就行。不用完整简历。</span></div></li>
-      <li><div><strong>一周两次</strong><br><span>周一、周三晚上 9 点。人少就不硬塞。</span></div></li>
-      <li><div><strong>连着 4 轮</strong><br><span>用完会发邮件。点确认，才能再进接下来 4 轮。不点就不再配。</span></div></li>
-    </ol>
-  `);
+  openSheet('<h2 id="sheetTitle">怎么找到能聊的人</h2><p>写下具体问题，看看谁愿意分享相关经历。你也可以整理个人介绍，按项目经验获得推荐。</p><p>对方可以站内文字回复、同意约聊或婉拒。同意约聊后，双方才会看到彼此的联系邮箱。</p>');
 });
 
 document.querySelector('#privacyButton').addEventListener('click', () => {
-  openSheet(`
-    <h2 id="sheetTitle">隐私说明</h2>
-    <p>邮箱和自我介绍只用于生成匹配、发送结果与建立联系。发出认识邮件时，对方会看到你的邮箱以便回复。</p>
-    <p>工作经历投稿会保存到你的账号，审核后以不显示姓名、邮箱的方式公开。年份、岗位与内容本身仍可能让熟人识别你，请勿包含可识别个人或未公开业务的信息；你可随时撤回。</p>
-    <p>登录后会把会话写在 HttpOnly Cookie 里，默认 30 天免登录。退出账户会立即作废。</p>
-  `);
+  openSheet('<h2 id="sheetTitle">隐私说明</h2><p>公开分享话题由本人主动发布，只展示话题文字。岗位自述经审核匿名展示，具体经历仍可能让熟人识别你。</p><p>邀请和文字回复只有双方可见。同意约聊后交换邮箱。聊后记录仅自己可见。主动分享的问题链接可供持有链接的人阅读。</p>');
 });
 
 avatarButton.addEventListener('click', () => {
   const user = me?.user || {};
   openSheet(`
     <h2 id="sheetTitle">${escapeHtml(user.email || '当前用户')}</h2>
-    <p>${escapeHtml(user.role || '先写下经历，再查看匹配')}。学校只用于后台匹配，不会出现在别人看到的卡片上。</p>
+    <p>${escapeHtml(user.looking_for || '在我的档案里补充项目经历和想请教的问题。')}</p>
     <div class="code-box"><span>我的邀请码</span><strong id="accountReferralCode">${escapeHtml(user.referral_code || '—')}</strong><button class="text-button" id="copyAccountReferral" type="button">复制</button></div>
     <button class="primary-button" id="editProfileButton"><span>我的档案</span><span class="arrow">→</span></button>
     ${me?.is_data_admin ? '<button class="text-button" id="openImportConsole" style="margin-top:12px;width:100%;">内容管理</button>' : ''}
@@ -924,11 +763,12 @@ avatarButton.addEventListener('click', () => {
   `);
   document.querySelector('#editProfileButton').addEventListener('click', () => {
     closeSheet();
-    showArchive();
+    if (user.profile_complete) showArchive();
+    else window.PingoJobs.navigate('matches');
   });
   document.querySelector('#copyAccountReferral')?.addEventListener('click', async () => {
-    await navigator.clipboard.writeText(user.referral_code || '').catch(() => {});
-    showToast('邀请码已复制');
+    try { await navigator.clipboard.writeText(user.referral_code); showToast('邀请码已复制'); }
+    catch { showToast('可长按或选中邀请码复制'); }
   });
   document.querySelector('#openImportConsole')?.addEventListener('click', () => { window.location.href = '/imports'; });
   document.querySelector('#deleteAccountButton').addEventListener('click', () => {
@@ -967,26 +807,8 @@ avatarButton.addEventListener('click', () => {
   });
 });
 
-document.querySelector('#shareButton')?.addEventListener('click', async () => {
-  const code = referralCodeEl.textContent;
-  const shareData = {
-    title: '来拼个实习搭子',
-    text: `我在「拼个实习」找到了很合适的同行，使用邀请码 ${code} 查看你的匹配。`,
-    url: me?.app_url || window.location.href,
-  };
-  try {
-    if (navigator.share) {
-      await navigator.share(shareData);
-    } else {
-      await navigator.clipboard.writeText(`${shareData.text} ${shareData.url}`);
-      showToast('邀请文案和链接已复制');
-    }
-  } catch (error) {
-    if (error.name !== 'AbortError') showToast('暂时无法分享，请稍后重试');
-  }
-});
+document.querySelector('#shareQuestionFromMatches').addEventListener('click', () => window.PingoTalk.shareFromProfile());
 
-let searchTimer;
 memberSearch.addEventListener('input', () => {
   clearTimeout(searchTimer);
   searchTimer = setTimeout(loadMembers, 180);
@@ -1026,7 +848,7 @@ document.addEventListener('keydown', (event) => {
   }
 });
 
-(async function boot() {
+document.addEventListener('DOMContentLoaded', async function boot() {
   clearLocalAuth();
   const params = new URLSearchParams(window.location.search);
   const invite = params.get('code') || params.get('invite');
@@ -1042,6 +864,6 @@ document.addEventListener('keydown', (event) => {
     await loadMe();
     await enterApp(me);
   } catch {
-    window.PingoJobs?.navigate('discover');
+    await window.PingoJobs.navigate(window.PingoJobs.firstView);
   }
-})();
+});

@@ -1,4 +1,7 @@
+import json
 import sqlite3
+
+from .intent import infer_tags, split_intro
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -171,6 +174,46 @@ CREATE TABLE IF NOT EXISTS jobs (
   checked_at TEXT NOT NULL,
   active INTEGER NOT NULL DEFAULT 1
 );
+CREATE TABLE IF NOT EXISTS talk_topics (
+  user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  topic TEXT NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS talk_questions (
+  id INTEGER PRIMARY KEY,
+  owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  question TEXT NOT NULL,
+  job_id TEXT REFERENCES jobs(id) ON DELETE SET NULL,
+  share_key TEXT UNIQUE,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS exchanges (
+  id INTEGER PRIMARY KEY,
+  sender_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  recipient_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  question TEXT NOT NULL,
+  job_id TEXT REFERENCES jobs(id) ON DELETE SET NULL,
+  question_id INTEGER REFERENCES talk_questions(id) ON DELETE SET NULL,
+  status TEXT NOT NULL DEFAULT 'pending',
+  answer TEXT NOT NULL DEFAULT '',
+  mail_state TEXT NOT NULL DEFAULT 'sending',
+  mail_attempt REAL NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  legacy_id INTEGER UNIQUE,
+  CHECK(sender_id != recipient_id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_exchange_pending ON exchanges(sender_id,recipient_id) WHERE status='pending';
+CREATE UNIQUE INDEX IF NOT EXISTS idx_question_answer ON exchanges(question_id,recipient_id) WHERE question_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_exchange_recipient ON exchanges(recipient_id, id);
+CREATE INDEX IF NOT EXISTS idx_exchange_sender ON exchanges(sender_id, id);
+CREATE TABLE IF NOT EXISTS exchange_notes (
+  exchange_id INTEGER NOT NULL REFERENCES exchanges(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  next_step TEXT NOT NULL DEFAULT '',
+  completed INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY(exchange_id,user_id)
+);
 CREATE TABLE IF NOT EXISTS job_actions (
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   job_id TEXT NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
@@ -215,6 +258,7 @@ MIGRATIONS = {
     "job_experience_reports": {"resolved": "INTEGER NOT NULL DEFAULT 0"},
     "job_sync_runs": {"complete": "INTEGER NOT NULL DEFAULT 1"},
     "users": {
+        "ask_scope": "TEXT NOT NULL DEFAULT 'matches'",
         "major": "TEXT NOT NULL DEFAULT ''",
         "learn_tags": "TEXT NOT NULL DEFAULT '[]'",
         "experience": "TEXT NOT NULL DEFAULT ''",
@@ -268,3 +312,23 @@ def init_db() -> None:
     with connect() as conn:
         conn.executescript(SCHEMA)
         _add_missing_columns(conn)
+        conn.execute("""INSERT OR IGNORE INTO exchanges
+            (legacy_id,sender_id,recipient_id,question,status,mail_state,created_at,updated_at)
+            SELECT id,from_user_id,to_user_id,body,'historical',
+                   CASE WHEN sent=1 THEN 'sent' ELSE 'failed' END,created_at,created_at
+            FROM contacts WHERE from_user_id<>to_user_id""")
+        # Old onboarding duplicated one sentence. Keep the original intro for the owner to edit.
+        legacy = conn.execute("""SELECT id,intro,role,tags FROM users WHERE intro!=''
+            AND experience=intro AND looking_for=intro""").fetchall()
+        for row in legacy:
+            offer, ask = split_intro(row["intro"])
+            tags = infer_tags(offer)
+            role = row["role"]
+            try:
+                old_tags = json.loads(row["tags"] or "[]")
+            except (TypeError, ValueError):
+                old_tags = []
+            if isinstance(old_tags, list) and old_tags and role == old_tags[0]:
+                role = ""
+            conn.execute("""UPDATE users SET experience=?,skills=?,looking_for=?,wants=?,role=?,tags=?,learn_tags=?
+                WHERE id=?""", (offer, offer, ask, ask, role, json.dumps(tags), json.dumps(infer_tags(ask)), row["id"]))

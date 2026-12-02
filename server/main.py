@@ -15,7 +15,7 @@ from collections import defaultdict, deque
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Optional
+from typing import Literal, Optional
 from urllib.parse import urlparse
 from zoneinfo import ZoneInfo
 
@@ -30,7 +30,9 @@ from pydantic import BaseModel, Field
 from .db import connect, init_db
 from .jev import configured as jev_configured
 from .mailer import email_configured, send_mail
-from .matching import rank_matches
+from .matching import rank_matches, score_pair
+from .intent import infer_tags, split_intro, topic_overlap
+from . import exchanges
 from .jobs import create_router as jobs_router
 from .job_experiences import create_router as experiences_router
 
@@ -189,8 +191,9 @@ class VerifyBody(BaseModel):
 
 
 class OnboardBody(BaseModel):
-    experience: str = Field(min_length=2, max_length=2000)
-    looking_for: str = Field(min_length=2, max_length=2000)
+    experience: str = Field(default="", max_length=2000)
+    looking_for: str = Field(default="", max_length=2000)
+    ask_scope: Literal["matches", "pool", "off"] = "matches"
     intro: str = Field(default="", max_length=3000)
     content_confirmed: bool = False
 
@@ -200,6 +203,7 @@ class IntroBody(BaseModel):
 
 
 class ProfileBody(BaseModel):
+    ask_scope: Optional[Literal["matches", "pool", "off"]] = None
     name: str = Field(default="", max_length=40)
     school: str = Field(default="", max_length=80)
     grade: str = Field(default="", max_length=30)
@@ -274,18 +278,7 @@ def _clean_tags(values: list[str]) -> list[str]:
 
 
 def _infer_tags(text: str) -> list[str]:
-    mapping = {
-        "AI": ("ai", "算法", "模型", "大模型", "多模态"),
-        "产品": ("产品", "需求", "prd"),
-        "开发": ("开发", "工程", "全栈", "代码"),
-        "增长": ("增长", "运营", "投放", "营销"),
-        "求职交流": ("求职", "面试", "简历"),
-        "ToB": ("tob", "客户", "商业化"),
-        "Agent": ("agent", "智能体"),
-        "推荐": ("推荐", "搜推", "召回"),
-    }
-    lowered = text.lower()
-    return [tag for tag, words in mapping.items() if any(word.lower() in lowered for word in words)] or ["求职交流"]
+    return infer_tags(text)
 
 
 IMPORT_ALIASES = {
@@ -384,7 +377,7 @@ def _user_dict(row) -> Optional[dict]:
             data[key] = json.loads(data.get(key) or "[]")
         except json.JSONDecodeError:
             data[key] = []
-    data["profile_complete"] = bool(data.get("experience") and data.get("looking_for"))
+    data["profile_complete"] = bool(data.get("experience") or data.get("looking_for"))
     data["is_seed"] = bool(data.get("is_seed"))
     data["is_pro"] = bool(data.get("is_pro"))
     data["prefer_same_city"] = bool(data.get("prefer_same_city"))
@@ -530,7 +523,7 @@ def live_pool_count() -> int:
     with connect() as conn:
         return conn.execute(
             "SELECT COUNT(*) n FROM users WHERE IFNULL(is_seed,0)=0 "
-            "AND IFNULL(experience,'')!='' AND IFNULL(looking_for,'')!='' "
+            "AND (IFNULL(experience,'')!='' OR IFNULL(looking_for,'')!='') AND email NOT LIKE '%@pingo.local' "
             f"AND {_pool_active_clause()}"
         ).fetchone()["n"]
 
@@ -600,7 +593,7 @@ def quota_state(user: dict) -> dict:
 
 def unlock_state(user_id: int) -> dict:
     with connect() as conn:
-        contacted = conn.execute("SELECT COUNT(*) n FROM contacts WHERE from_user_id=?", (user_id,)).fetchone()["n"]
+        contacted = conn.execute("SELECT COUNT(*) n FROM exchanges WHERE sender_id=? AND mail_state='sent'", (user_id,)).fetchone()["n"]
         invited = conn.execute("SELECT COUNT(*) n FROM users WHERE invited_by_user_id=?", (user_id,)).fetchone()["n"]
     return {"email_sent": contacted > 0, "referral_complete": invited > 0}
 
@@ -663,7 +656,8 @@ def preferred_id(user_id: int) -> Optional[int]:
 
 def _store_matches(user: dict, period: str) -> list[dict]:
     prefer = preferred_id(user["id"])
-    scored = rank_matches(user, list_candidates(user["id"], live_only=True), prefer)
+    candidates = [person for person in list_candidates(user["id"]) if person.get("ask_scope") != "off"]
+    scored = rank_matches(user, candidates, prefer)
     with connect() as conn:
         conn.execute("DELETE FROM matches WHERE user_id=?", (user["id"],))
         for rank, item in enumerate(scored[:5], 1):
@@ -684,8 +678,8 @@ def settle_due_round() -> None:
         if conn.execute("SELECT 1 FROM match_slots WHERE period=?", (period,)).fetchone():
             return
         rows = conn.execute(
-            "SELECT id FROM users WHERE IFNULL(is_seed,0)=0 AND IFNULL(experience,'')!='' "
-            "AND IFNULL(looking_for,'')!='' AND IFNULL(pool_status,'active')='active'"
+            "SELECT id FROM users WHERE IFNULL(is_seed,0)=0 AND email NOT LIKE '%@pingo.local' "
+            "AND (IFNULL(experience,'')!='' OR IFNULL(looking_for,'')!='') AND IFNULL(pool_status,'active')='active'"
         ).fetchall()
         ids = [row["id"] for row in rows]
         if len(ids) < _pool_min():
@@ -799,9 +793,7 @@ def recompute_matches(user: dict, force: bool = False) -> list[dict]:
     if period and fresh.get("last_round_period") == period:
         with connect() as conn:
             existing = conn.execute("SELECT * FROM matches WHERE user_id=? AND period=? ORDER BY rank", (fresh["id"], period)).fetchall()
-        if existing and not force:
-            return [dict(row) for row in existing]
-        if fresh.get("pool_status") == "paused":
+        if not force or fresh.get("pool_status") == "paused":
             return [dict(row) for row in existing]
         return _store_matches(fresh, period)
     with connect() as conn:
@@ -810,12 +802,16 @@ def recompute_matches(user: dict, force: bool = False) -> list[dict]:
             (fresh["id"],),
         ).fetchall()
     if early:
+        if force and fresh.get("pool_status") != "paused":
+            return _store_matches(fresh, early[0]["period"])
         return [dict(row) for row in early]
     return []
 
 
 def _public_person(user: dict, viewer: dict) -> dict:
     name = user.get("name") or "搭子"
+    if name == user["email"].partition("@")[0] or "@" in name:
+        name = "一位搭子"
     return {
         "id": user["id"],
         "name": name,
@@ -831,6 +827,7 @@ def _public_person(user: dict, viewer: dict) -> dict:
         "letter": user.get("letter") or name[:1],
         "tone": user.get("tone") or "blue",
         "same_city": bool(viewer.get("city") and viewer.get("city") == user.get("city")),
+        "ask_scope": user.get("ask_scope", "matches"),
         "similar_background": bool(viewer.get("major") and viewer.get("major") == user.get("major")),
     }
 
@@ -840,7 +837,7 @@ def serialize_me(user: dict) -> dict:
         "user": {key: user.get(key) for key in (
             "id", "email", "name", "school", "grade", "city", "major", "role", "skills", "wants",
             "tags", "learn_tags", "intro", "experience", "looking_for", "prefer_same_city", "referral_code",
-            "profile_complete",
+            "profile_complete", "ask_scope",
         )},
         "is_payment_admin": _is_payment_admin(user),
         "is_data_admin": _is_data_admin(user),
@@ -856,16 +853,19 @@ def serialize_me(user: dict) -> dict:
 def serialize_matches(user: dict) -> list[dict]:
     rows = recompute_matches(user)
     with connect() as conn:
-        contacted = {row["to_user_id"] for row in conn.execute("SELECT to_user_id FROM contacts WHERE from_user_id=?", (user["id"],))}
+        contacted = {r["recipient_id"] for r in conn.execute("SELECT recipient_id FROM exchanges WHERE sender_id=? AND mail_state='sent'", (user["id"],))}
     results = []
     for row in rows[:5]:
         candidate = get_user(row["candidate_id"])
-        if not candidate:
+        if not candidate or candidate.get("ask_scope") == "off":
+            continue
+        evidence = score_pair(user, candidate)
+        if not evidence["relevant"]:
             continue
         results.append({
-            "rank": row["rank"], "unlocked": True, "score": row["score"], "reason": row["reason"],
-            "can_share": row["can_share"], "wants": row["wants"],
-            "shared_tags": json.loads(row["shared_tags"] or "[]"), "contacted": candidate["id"] in contacted,
+            "rank": len(results) + 1, "unlocked": True, "score": row["score"], "reason": evidence["reason"],
+            "can_share": evidence["can_share"], "wants": evidence["wants"],
+            "shared_tags": evidence["shared_tags"], "contacted": candidate["id"] in contacted,
             "person": _public_person(candidate, user),
         })
     return results
@@ -1040,22 +1040,24 @@ def _save_profile(user_id: int, values: dict) -> dict:
     learn_tags = _clean_tags(values.get("learn_tags") or [])
     experience = (values.get("experience") or values.get("skills") or "").strip()
     looking_for = (values.get("looking_for") or values.get("wants") or "").strip()
-    if not experience or not looking_for:
-        raise HTTPException(400, "请填写经历与项目，以及想找的人")
+    if max(len(experience), len(looking_for)) < 2:
+        raise HTTPException(400, "写下你做过的事，或一个想请教的问题")
     if not tags:
-        tags = _infer_tags(" ".join([experience, looking_for, values.get("role", "")]))
+        tags = infer_tags(experience)
+    if not learn_tags:
+        learn_tags = infer_tags(looking_for)
     with connect() as conn:
         conn.execute(
             """
             UPDATE users SET name=?,school=?,grade=?,city=?,major=?,role=?,skills=?,wants=?,tags=?,learn_tags=?,intro=?,
-              experience=?,looking_for=?,prefer_same_city=?,letter=?,updated_at=datetime('now') WHERE id=?
+              experience=?,looking_for=?,prefer_same_city=?,ask_scope=COALESCE(?,ask_scope),letter=?,updated_at=datetime('now') WHERE id=?
             """,
             (
                 values.get("name", "").strip() or "同学", values.get("school", "").strip(), values.get("grade", "").strip(),
-                values.get("city", "").strip(), values.get("major", "").strip(), values.get("role", "").strip() or tags[0],
-                (values.get("skills") or experience).strip(), (values.get("wants") or looking_for).strip(),
+                values.get("city", "").strip(), values.get("major", "").strip(), values.get("role", "").strip(),
+                experience, looking_for,
                 json.dumps(tags, ensure_ascii=False), json.dumps(learn_tags, ensure_ascii=False), values.get("intro", "").strip(),
-                experience, looking_for, int(values.get("prefer_same_city", True)),
+                experience, looking_for, int(values.get("prefer_same_city", True)), values.get("ask_scope"),
                 (values.get("name", "").strip() or "同")[:1].upper(), user_id,
             ),
         )
@@ -1069,9 +1071,11 @@ def onboard(body: OnboardBody, user: dict = Depends(current_user)):
     if not body.content_confirmed:
         raise HTTPException(400, "请确认内容已脱敏且不包含第三方隐私或商业秘密")
     values = dict(user)
-    values.update({"experience": body.experience, "looking_for": body.looking_for, "intro": body.intro})
-    values["tags"] = _infer_tags(f"{body.experience} {body.looking_for}")
-    values["learn_tags"] = _infer_tags(body.looking_for)
+    experience, looking_for = body.experience.strip(), body.looking_for.strip()
+    if experience == looking_for == body.intro.strip() and body.intro:
+        experience, looking_for = split_intro(body.intro)
+    values.update(experience=experience, skills=experience, looking_for=looking_for, wants=looking_for,
+                  intro=body.intro, ask_scope=body.ask_scope, tags=infer_tags(experience), learn_tags=infer_tags(looking_for))
     updated = _save_profile(user["id"], values)
     with connect() as conn:
         conn.execute("UPDATE users SET content_confirmed_at=datetime('now') WHERE id=?", (user["id"],))
@@ -1080,7 +1084,15 @@ def onboard(body: OnboardBody, user: dict = Depends(current_user)):
 
 @app.patch("/api/me")
 def update_me(body: ProfileBody, user: dict = Depends(current_user)):
-    return serialize_me(_save_profile(user["id"], body.model_dump()))
+    if not user.get("profile_complete"):
+        raise HTTPException(400, "先确认你愿意向其他成员展示的介绍")
+    change = body.model_dump(exclude_unset=True)
+    for text, alias, tags in (("experience", "skills", "tags"), ("looking_for", "wants", "learn_tags")):
+        if text in change or alias in change:
+            value = change[text] if text in change else change[alias]
+            change.update({text: value, alias: value})
+            change.setdefault(tags, infer_tags(value))
+    return serialize_me(_save_profile(user["id"], {**user, **change}))
 
 
 @app.delete("/api/me")
@@ -1102,13 +1114,11 @@ def delete_me(request: Request, response: Response, user: dict = Depends(current
 @app.post("/api/me/parse-intro")
 def parse_intro(body: IntroBody, user: dict = Depends(current_user)):
     text = body.text.strip()
-    if len(text) < 4:
-        raise HTTPException(400, "请先粘贴一段群聊自我介绍")
-    lines = [line.strip(" -•") for line in text.splitlines() if line.strip()]
-    demand_markers = ("想找", "寻找", "求", "蹲", "想了解", "希望")
-    demand = next((line for line in lines if any(mark in line for mark in demand_markers)), "")
-    experience = "\n".join(line for line in lines if line != demand) or text
-    return {"profile": {"intro": text, "experience": experience[:2000], "looking_for": demand[:2000], "tags": _infer_tags(text), "source": "rules"}}
+    if len(text) < 2:
+        raise HTTPException(400, "先写一句你做过什么，或想问什么")
+    offer, ask = split_intro(text)
+    return {"profile": {"intro": text, "experience": offer[:2000], "looking_for": ask[:2000],
+                        "tags": infer_tags(offer), "learn_tags": infer_tags(ask)}}
 
 
 @app.get("/api/matches")
@@ -1136,59 +1146,22 @@ def early_match(user: dict = Depends(current_user)):
     return {"matches": serialize_matches(refreshed), "pool": pool_state()}
 
 
-def _can_email_user(person: dict) -> bool:
-    email = (person.get("email") or "").strip()
-    return bool(email) and not email.endswith(".local") and not person.get("is_seed")
-
-
-def _contact_messages(draft: str, sender: dict, candidate: dict) -> tuple[str, str]:
-    sender_email = (sender.get("email") or "").strip()
-    candidate_email = (candidate.get("email") or "").strip()
-    sender_name = (sender.get("name") or "发起人").strip() or "发起人"
-    candidate_name = (candidate.get("name") or "搭子").strip() or "搭子"
-    text = draft.rstrip()
-    to_candidate = (
-        f"{text}\n\n"
-        "——\n"
-        f"我的联系方式：{sender_name}\n"
-        f"{sender_email}\n"
-        "直接回复这封邮件，也会发到这个邮箱。\n"
-    )
-    to_sender = (
-        f"{text}\n\n"
-        "——\n"
-        f"这封信已经发给 {candidate_name}。\n"
-        f"对方邮箱：{candidate_email}\n"
-        f"你的邮箱 {sender_email} 也写在给对方的信里了。\n"
-    )
-    return to_candidate, to_sender
+def _talk_mail(*args, **kwargs):
+    return send_mail(*args, **kwargs)
 
 
 @app.post("/api/matches/{candidate_id}/contact")
 def contact(candidate_id: int, body: ContactBody, user: dict = Depends(current_user)):
-    allowed = next((item for item in serialize_matches(user) if item["person"]["id"] == candidate_id), None)
-    if not allowed:
+    if not any(item["person"]["id"] == candidate_id for item in serialize_matches(user)):
         raise HTTPException(403, "这位成员不在当前推荐中")
-    candidate = get_user(candidate_id)
-    draft = body.body.strip() or f"Hi {candidate['name']}，我在「拼个实习」看到我们很匹配，想约 20 分钟交换项目工作流和求职经验。"
-    to_candidate, to_sender = _contact_messages(draft, user, candidate)
-    sent = False
-    if _can_email_user(candidate):
-        sent = send_mail(candidate["email"], f"来自「拼个实习」的认识邮件 · {user['name']}", to_candidate, reply_to=user["email"])
-        if _can_email_user(user):
-            send_mail(
-                user["email"],
-                f"你匹配到的搭子邮箱 · {candidate['name']}",
-                to_sender,
-                reply_to=candidate["email"],
-            )
-    with connect() as conn:
-        conn.execute(
-            "INSERT INTO contacts(from_user_id,to_user_id,body,sent) VALUES(?,?,?,?) ON CONFLICT(from_user_id,to_user_id) DO UPDATE SET body=excluded.body,sent=excluded.sent",
-            (user["id"], candidate_id, draft, int(sent)),
-        )
-    refreshed = get_user(user["id"])
-    return {"sent": sent, "unlock": unlock_state(user["id"]), "matches": serialize_matches(refreshed)}
+    # Older clients send a longer editable draft. Keep their complete question within the new limit.
+    draft = body.body.strip()[:600] or user.get("looking_for") or "想和你聊聊实习中的项目经验。"
+    if len(draft) < 2:
+        raise HTTPException(400, "写下你想问的具体问题")
+    entry = exchanges.create_invite(user, exchanges.Invite(recipient_id=candidate_id, question=draft),
+                                    _talk_mail, _app_url, _rate_limit)
+    return {"sent": entry["mail_state"] == "sent", "exchange": entry,
+            "unlock": unlock_state(user["id"]), "matches": serialize_matches(user)}
 
 
 def _member_payload(candidate: dict, user: dict) -> dict:
@@ -1196,9 +1169,11 @@ def _member_payload(candidate: dict, user: dict) -> dict:
 
 
 @app.get("/api/members")
-def members(q: str = "", tag: str = "", city: str = "", grade: str = "", major: str = "", user: dict = Depends(current_user)):
+def members(q: str = "", tag: str = "", city: str = "", grade: str = "", major: str = "", question: str = "", user: dict = Depends(current_user)):
     query = q.strip().lower()
     candidates = list_candidates(user["id"])
+    if not user.get("profile_complete"):
+        candidates = [person for person in candidates if person.get("ask_scope") == "pool"]
     filtered = []
     for candidate in candidates:
         haystack = " ".join([candidate.get("name", ""), candidate.get("role", ""), candidate.get("skills", ""), candidate.get("city", ""), " ".join(candidate.get("tags") or [])]).lower()
@@ -1212,8 +1187,13 @@ def members(q: str = "", tag: str = "", city: str = "", grade: str = "", major: 
             continue
         if major and candidate.get("major") != major:
             continue
+        if question:
+            relevance, _ = topic_overlap(question[:600], candidate.get("experience", ""), (), candidate.get("tags") or [])
+            if not relevance or candidate.get("ask_scope") != "pool":
+                continue
+            candidate["relevance"] = relevance
         filtered.append(candidate)
-    filtered.sort(key=lambda item: (item.get("name", ""), item["id"]))
+    filtered.sort(key=lambda item: (-item.get("relevance", 0), item.get("name", ""), item["id"]))
     options = {
         "cities": sorted({item["city"] for item in candidates if item.get("city")}),
         "grades": sorted({item["grade"] for item in candidates if item.get("grade")}),
@@ -1228,6 +1208,8 @@ def member_detail(candidate_id: int, user: dict = Depends(current_user)):
     if (
         not candidate
         or candidate_id == user["id"]
+        or not candidate.get("experience")
+        or (not user.get("profile_complete") and (candidate.get("ask_scope") != "pool" or candidate.get("pool_status") != "active"))
         or candidate.get("is_seed")
         or str(candidate.get("email") or "").endswith("@pingo.local")
     ):
@@ -1460,6 +1442,7 @@ def imports_script():
     return FileResponse(ROOT / "imports.js")
 
 
+app.include_router(exchanges.create_router(current_user, _talk_mail, _app_url, _rate_limit))
 app.include_router(jobs_router(current_user))
 app.include_router(experiences_router(current_user, data_admin, _rate_limit))
 app.mount("/assets", StaticFiles(directory=ROOT / "assets"), name="assets")
