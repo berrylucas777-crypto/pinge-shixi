@@ -1,4 +1,5 @@
-const loginView = document.querySelector('#loginView');
+const loginDialog = document.querySelector('#loginDialog');
+const communityGuest = document.querySelector('#communityGuest');
 const profileView = document.querySelector('#profileView');
 const archiveView = document.querySelector('#archiveView');
 const resultsView = document.querySelector('#resultsView');
@@ -8,7 +9,6 @@ const archiveForm = document.querySelector('#archiveForm');
 const emailInput = document.querySelector('#email');
 const otpInput = document.querySelector('#otpCode');
 const inviteInput = document.querySelector('#inviteCode');
-const claimInviteButton = document.querySelector('#claimInvite');
 const formError = document.querySelector('#formError');
 const profileError = document.querySelector('#profileError');
 const archiveError = document.querySelector('#archiveError');
@@ -39,6 +39,10 @@ let me = null;
 let matches = [];
 let members = [];
 let awaitingCode = false;
+let loginBusy = false;
+let loginRevision = 0;
+let loginTrigger, loginScrollLock, loginTimer;
+const codeCooldowns = new Map();
 let selectedTags = [];
 let selectedLearnTags = [];
 let filterOptions = { cities: [], grades: [], majors: [] };
@@ -98,7 +102,9 @@ async function api(path, options = {}) {
     const detail = Array.isArray(data.detail)
       ? data.detail.map((item) => item.msg || item).join('；')
       : data.detail;
-    throw new Error(detail || data.message || '请求失败，请稍后重试');
+    const error = new Error(detail || data.message || '请求失败，请稍后重试');
+    error.retryAfter = Number(response.headers.get('Retry-After')) || 0;
+    throw error;
   }
   return data;
 }
@@ -113,17 +119,73 @@ function setAuth(nextToken) {
 
 function hideAllViews() {
   window.PingoJobs?.hide();
-  loginView.classList.add('is-hidden');
+  communityGuest.classList.add('is-hidden');
   profileView.classList.add('is-hidden');
   archiveView.classList.add('is-hidden');
   resultsView.classList.add('is-hidden');
 }
 
-function showLogin() {
-  hideAllViews();
-  loginView.classList.remove('is-hidden');
-  avatarButton.classList.add('is-hidden');
+function updateLoginControls() {
+  const seconds = Math.max(0, Math.ceil(((codeCooldowns.get(emailInput.value.trim().toLowerCase()) || 0) - Date.now()) / 1000));
+  document.querySelector('#codeField').classList.toggle('is-hidden', !awaitingCode);
+  emailInput.readOnly = loginBusy || awaitingCode;
+  document.querySelector('#loginSubmit').disabled = loginBusy || !awaitingCode && seconds > 0;
+  document.querySelector('#loginSubmitLabel').textContent = loginBusy
+    ? loginBusy === 'sending' ? '发送中…' : '验证中…'
+    : awaitingCode ? '验证并登录' : seconds ? seconds + ' 秒后重新发送' : '发送验证码';
+  const resend = document.querySelector('#resendCode');
+  resend.disabled = loginBusy || seconds > 0;
+  resend.textContent = seconds ? seconds + ' 秒后重发' : '重新发送';
+  document.querySelector('#changeLoginEmail').disabled = loginBusy;
 }
+
+function showLogin() {
+  if (loginDialog.open) return;
+  if (!infoSheet.classList.contains('is-hidden')) closeSheet();
+  loginTrigger = document.activeElement;
+  const shell = document.querySelector('.site-shell');
+  loginScrollLock = {body: document.body.style.overflow, shell: shell.style.overflow};
+  document.body.style.overflow = 'hidden';
+  shell.style.overflow = 'hidden';
+  loginDialog.showModal();
+  updateLoginControls();
+  loginTimer = setInterval(updateLoginControls, 1000);
+  (awaitingCode ? otpInput : emailInput).focus({preventScroll:true});
+}
+
+function closeLogin(completed = false) {
+  if (completed) {
+    loginRevision++;
+    loginBusy = false;
+    resetLoginCode();
+  }
+  if (!loginDialog.open) return;
+  clearInterval(loginTimer);
+  loginDialog.close();
+  document.body.style.overflow = loginScrollLock.body;
+  document.querySelector('.site-shell').style.overflow = loginScrollLock.shell;
+  if (!completed) window.PingoJobs?.loginCancelled();
+  if (!document.querySelector('#jobDialog').open && loginTrigger?.isConnected) loginTrigger.focus({preventScroll:true});
+}
+
+function resetLoginCode() {
+  awaitingCode = false;
+  otpInput.value = '';
+  formError.textContent = '';
+  emailInput.removeAttribute('aria-invalid');
+  otpInput.removeAttribute('aria-invalid');
+  document.querySelector('#loginHint').textContent = '验证邮箱后，保存收藏与投递进展。';
+  updateLoginControls();
+}
+
+loginDialog.addEventListener('cancel', event => { event.preventDefault(); closeLogin(); });
+loginDialog.addEventListener('click', event => {
+  if (event.target !== loginDialog) return;
+  const box = loginDialog.getBoundingClientRect();
+  if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) closeLogin();
+});
+document.querySelector('#closeLogin').addEventListener('click', () => closeLogin());
+document.querySelector('#browseWithoutLogin').addEventListener('click', () => closeLogin());
 
 function showProfile() {
   hideAllViews();
@@ -513,6 +575,7 @@ async function loadMembers() {
 }
 
 async function enterApp(payload) {
+  closeLogin(true);
   me = payload;
   if (me?.pool) {
     pool = { ...pool, ...me.pool };
@@ -663,61 +726,93 @@ function openMember(id) {
   openPersonDetail(id);
 }
 
-loginForm.addEventListener('submit', async (event) => {
-  event.preventDefault();
-  formError.textContent = '';
-  const email = emailInput.value.trim();
-  const inviteCode = inviteInput.value.trim();
-  const acceptTerms = document.querySelector('#acceptTerms')?.checked === true;
-  if (!acceptTerms) {
-    formError.textContent = '请确认已满 18 周岁并同意用户协议与隐私政策';
-    return;
+function validLoginEmail() {
+  if (!emailInput.value.trim() || !emailInput.checkValidity()) {
+    formError.textContent = '请输入有效的邮箱地址';
+    emailInput.setAttribute('aria-invalid', 'true');
+    emailInput.focus();
+    return false;
   }
-  const submit = document.querySelector('#loginSubmit');
-  submit.disabled = true;
+  if (!document.querySelector('#acceptTerms').checked) {
+    formError.textContent = '请确认已满 18 周岁并同意用户协议与隐私政策';
+    return false;
+  }
+  return true;
+}
+
+async function requestLoginCode() {
+  if (loginBusy || !validLoginEmail()) return;
+  const revision = loginRevision;
+  const email = emailInput.value.trim().toLowerCase();
+  formError.textContent = '';
+  loginBusy = 'sending';
+  updateLoginControls();
+  document.querySelector('#loginSubmitLabel').textContent = '发送中…';
   try {
-    if (awaitingCode) {
-      const data = await api('/api/auth/verify', {
-        method: 'POST',
-        body: JSON.stringify({
-          email,
-          code: otpInput.value.trim(),
-          remember: document.querySelector('#rememberMe')?.checked !== false,
-        }),
-      });
-      await enterApp(data);
-      return;
-    }
     const data = await api('/api/auth/enter', {
       method: 'POST',
-      body: JSON.stringify({
-        email,
-        invite_code: inviteCode,
-        remember: document.querySelector('#rememberMe')?.checked !== false,
-        accept_terms: acceptTerms,
-      }),
+      body: JSON.stringify({email, invite_code: inviteInput.value.trim(), accept_terms: true}),
     });
-    if (data.status === 'code_sent') {
-      awaitingCode = true;
-      document.querySelector('#codeField').classList.remove('is-hidden');
-      document.querySelector('#loginHint').textContent = '验证码已发到邮箱，10 分钟内有效';
-      document.querySelector('#loginSubmitLabel').textContent = '验证并继续';
-      otpInput.focus();
-      showToast('验证码已发送');
-      return;
-    }
-    await enterApp(data);
+    if (data.status !== 'code_sent') throw new Error('邮箱验证服务版本不一致，请稍后重试');
+    codeCooldowns.set(email, Date.now() + (data.retry_after || 60) * 1000);
+    if (revision !== loginRevision) return;
+    awaitingCode = true;
+    otpInput.value = '';
+    document.querySelector('#loginHint').textContent = '验证码已发送至 ' + email + '，10 分钟内有效。';
+    document.querySelector('#codeField').classList.remove('is-hidden');
+    if (loginDialog.open) otpInput.focus();
   } catch (error) {
-    formError.textContent = error.message;
-    emailInput.setAttribute('aria-invalid', 'true');
+    if (error.retryAfter) codeCooldowns.set(email, Date.now() + error.retryAfter * 1000);
+    if (revision === loginRevision) formError.textContent = error.message;
   } finally {
-    submit.disabled = false;
+    if (revision === loginRevision) { loginBusy = false; updateLoginControls(); }
+  }
+}
+
+loginForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (loginBusy || !validLoginEmail()) return;
+  if (!awaitingCode) { await requestLoginCode(); return; }
+  if (!/^[0-9]{6}$/.test(otpInput.value.trim())) {
+    formError.textContent = '请输入 6 位验证码';
+    otpInput.setAttribute('aria-invalid', 'true');
+    otpInput.focus();
+    return;
+  }
+  const revision = loginRevision;
+  loginBusy = 'verifying';
+  formError.textContent = '';
+  updateLoginControls();
+  try {
+    const data = await api('/api/auth/verify', {
+      method: 'POST',
+      body: JSON.stringify({email: emailInput.value.trim(), code: otpInput.value.trim(), remember: document.querySelector('#rememberMe').checked}),
+    });
+    if (revision === loginRevision) await enterApp(data);
+  } catch (error) {
+    if (revision === loginRevision) {
+      formError.textContent = error.message;
+      otpInput.setAttribute('aria-invalid', 'true');
+    }
+  } finally {
+    if (revision === loginRevision) { loginBusy = false; updateLoginControls(); }
   }
 });
 
+document.querySelector('#resendCode').addEventListener('click', requestLoginCode);
+document.querySelector('#changeLoginEmail').addEventListener('click', () => {
+  loginRevision++;
+  resetLoginCode();
+  emailInput.focus();
+});
 emailInput.addEventListener('input', () => {
   formError.textContent = '';
   emailInput.removeAttribute('aria-invalid');
+  updateLoginControls();
+});
+otpInput.addEventListener('input', () => {
+  otpInput.value = otpInput.value.replace(/[^0-9]/g, '').slice(0, 6);
+  otpInput.removeAttribute('aria-invalid');
 });
 
 profileForm.addEventListener('submit', async (event) => {
@@ -770,12 +865,6 @@ archiveForm.addEventListener('submit', async (event) => {
   }
 });
 
-claimInviteButton.addEventListener('click', () => {
-  inviteInput.value = 'PINGO-START';
-  claimInviteButton.textContent = '内测邀请码已领取';
-  claimInviteButton.classList.add('is-claimed');
-  showToast('邀请码已填写，注册后可在账户页查看自己的邀请码');
-});
 
 document.querySelector('#archiveSkillTags').addEventListener('click', (event) => {
   const chip = event.target.closest('[data-tag]');

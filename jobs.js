@@ -13,6 +13,7 @@
   let destination = 'discover', pendingAction = null, loaded = false, busy = false;
   let returnFocusId = null, scrollLock = null;
   let pendingExperience = null;
+  let restoreDetailAfterLogin = false;
   const experienceDrafts = new Map();
   const sharedJob = new URLSearchParams(location.search).get('job');
   let sharedOpened = false;
@@ -256,7 +257,12 @@
     if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) closeDetail();
   });
   function hide() { view.classList.add('is-hidden'); closeDetail(); }
-  function login() { closeDetail(); showLogin(); document.querySelector('#jobLogin').classList.add('is-hidden'); emailInput.focus(); }
+  function login() { restoreDetailAfterLogin = dialog.open; closeDetail(); showLogin(); }
+  function loginCancelled() {
+    pendingAction = null;
+    pendingExperience = null;
+    if (restoreDetailAfterLogin) { restoreDetailAfterLogin = false; openDetail(); }
+  }
   async function loadPersonal() {
     personal = me?.user ? (await api('/api/jobs/mine')).jobs : [];
   }
@@ -301,8 +307,8 @@
     }
     destination=next; updateNav();
     if (next==='community') {
-      hide();
-      if (!me?.user) { login(); return; }
+      hideAllViews();
+      if (!me?.user) { communityGuest.classList.remove('is-hidden'); return; }
       if (!me.user.profile_complete) { showProfile(); return; }
       try {
         await loadMatches(); showResults();
@@ -339,13 +345,15 @@
       const button = [...list.querySelectorAll('[data-job-id]')].find(b => b.dataset.jobId === id);
       button?.click();
     }
+    if (restoreDetailAfterLogin && selected) openDetail();
+    restoreDetailAfterLogin = false;
   }
   document.querySelectorAll('[data-destination]').forEach(b=>b.addEventListener('click',()=>{
-    if (!loginView.classList.contains('is-hidden')) { pendingAction=null; pendingExperience=null; }
     if(b.dataset.destination==='community') window.pingoJobContext=null;
     navigate(b.dataset.destination);
   }));
   document.querySelector('#jobLogin').onclick=login;
+  document.querySelector('#joinCommunity').onclick=login;
   document.querySelector('#bottomCommunity').onclick=()=>navigate('community');
   document.querySelector('#jobSources').onclick=()=>{
     openSheet(`<h2 id="sheetTitle">岗位来源</h2><p>国内来自小米、字节跳动招聘官网；海外来自企业 Greenhouse 招聘页。展示近期公开机会，不代表完整招聘列表。</p>${sources.map(s=>`<div class="source-row"><strong>${esc(s.name || s.source)}</strong><small>${s.error?'本轮同步未成功，保留上次数据':`本轮 ${s.count} 个实习岗位${s.complete?'':' · 部分列表'}`}<br />${date(s.checked_at)} 同步</small></div>`).join('')||'<p>尚未完成首次同步。</p>'}<p>岗位会变化，是否仍在招聘及申请要求以企业原站为准。</p>`);
@@ -357,6 +365,6 @@
     document.querySelectorAll('[data-category]').forEach(el=>{el.classList.toggle('is-active',el===b);el.setAttribute('aria-pressed',String(el===b));});render();
   });
   document.querySelectorAll('[data-stage]').forEach(b=>b.onclick=()=>{stage=b.dataset.stage;document.querySelectorAll('[data-stage]').forEach(el=>el.classList.toggle('is-active',el===b));render();});
-  window.PingoJobs={navigate,hide,authChanged,community:()=>destination==='community',signedOut:()=>{personal=[];pendingAction=null;pendingExperience=null;experienceDrafts.clear();navigate('discover');}};
+  window.PingoJobs={navigate,hide,authChanged,loginCancelled,community:()=>destination==='community',signedOut:()=>{personal=[];pendingAction=null;pendingExperience=null;restoreDetailAfterLogin=false;experienceDrafts.clear();navigate('discover');}};
   icons(); refresh();
 })();

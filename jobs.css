@@ -147,9 +147,27 @@ body { background: #f4f6f8; }
 .jobs-workspace button:disabled { opacity: .45; cursor: wait; }
 .job-detail.has-content { animation: detail-in .2s ease-out; }
 @keyframes detail-in { from { opacity: .7; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
-.login-view .login-copy h1 { font-size: 44px; letter-spacing: 0; line-height: 1.2; }
-.login-view .pool-rally, .login-view .pool-countdown { display: none; }
-.login-panel > .text-button { width: 100%; margin-top: 8px; }
+.auth-dialog { width: min(420px, calc(100% - 32px)); max-height: calc(100dvh - 32px); margin: auto; padding: 28px; border: 1px solid #dce3e9; border-radius: 8px; color: #16191c; background: #fff; box-shadow: 0 20px 70px #172c4426; overflow-y: auto; overscroll-behavior: contain; }
+.auth-dialog::backdrop { background: #17202a59; backdrop-filter: blur(5px); }
+.auth-dialog h2 { margin: 0 40px 8px 0; font-size: 23px; line-height: 1.35; letter-spacing: 0; }
+.auth-dialog #loginHint { margin: 0 0 22px; font-size: 13px; color: #626d78; line-height: 1.6; overflow-wrap: anywhere; }
+.auth-close { position: absolute; right: 12px; top: 12px; width: 36px; height: 36px; }
+.auth-dialog label:not(.remember-row) { display: block; font-size: 12px; font-weight: 600; margin: 0 0 7px; }
+.auth-dialog input:not([type=checkbox]):not([type=hidden]) { height: 42px; border-radius: 6px; font-size: 16px; }
+.auth-dialog input[readonly] { background: #f4f6f8; color: #67717b; }
+.auth-dialog .remember-row { font-size: 12px; line-height: 1.6; align-items: flex-start; font-weight: 400; }
+.auth-dialog .remember-row input { flex: 0 0 16px; margin: 2px 0 0; }
+.auth-dialog .primary-button { min-height: 44px; border-radius: 6px; }
+.auth-dialog .primary-button svg { width: 18px; height: 18px; }
+.auth-dialog .form-error { margin-bottom: 8px; line-height: 1.6; overflow-wrap: anywhere; }
+.auth-code-label { margin: 16px 0 0; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.auth-code-actions { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; margin: 4px 0 0; font-size: 11px; color: #65717e; }
+.auth-dialog .text-button { color: #2378a7; font-size: 12px; }
+.auth-dialog .text-button:disabled { color: #7c8792; cursor: default; }
+.auth-dialog .auth-browse { width: 100%; margin-top: 12px; color: #65717e; min-height: 36px; }
+.guest-community { padding: 42px 16px; }
+.guest-community img { object-fit: contain; }
+.guest-community .text-button { display: block; margin: 12px auto 0; background: none; color: #65717e; }
 .job-categories button, .tracker-filters button, .source-status, .jobs-list-heading,
 .job-card-meta, .job-card-bottom, .job-tag, .detail-facts, .detail-source,
 .description-heading span, .jobs-endnote, .jobs-empty, .detail-placeholder,
@@ -181,7 +199,7 @@ body { background: #f4f6f8; }
   [data-mode="discover"] .job-card-meta { font-size: 11px; margin-bottom: 12px; }
   [data-mode="discover"] .job-card-bottom { flex-direction: column; align-items: flex-start; gap: 8px; }
   [data-mode="discover"] .job-tag { padding: 3px 6px; }
-  .login-view .login-copy h1 { font-size: 31px; }.login-view { padding-top: 20px; }
+  .auth-dialog { padding: 24px 20px; }
 }
 @media (max-width: 360px) {
   .workspace-nav button { min-width: 0; padding-inline: 3px; gap: 4px; font-size: 11px; }.workspace-nav button .lucide { width: 16px; height: 16px; }.nav-count { min-width: 14px; height: 14px; font-size: 9px; }

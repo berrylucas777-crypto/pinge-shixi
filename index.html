@@ -21,8 +21,8 @@
     <meta name="twitter:image" content="https://shixi.seu-link.fit/assets/pingo-mascot.webp" />
     <title>拼个实习｜发现实习机会，找到一起准备的人</title>
     <link rel="icon" href="assets/pingo-mascot.webp" />
-    <link rel="stylesheet" href="styles.css?v=20261024.6" />
-    <link rel="stylesheet" href="jobs.css?v=20261024.6" />
+    <link rel="stylesheet" href="styles.css?v=20261202.1" />
+    <link rel="stylesheet" href="jobs.css?v=20261202.1" />
   </head>
   <body>
     <div class="site-shell">
@@ -73,56 +73,14 @@
           <dialog id="jobDialog" class="job-dialog" aria-labelledby="jobDetailTitle"></dialog>
           <div class="jobs-endnote"><span>岗位来自企业公开招聘页 · 申请以原站为准</span><button type="button" id="bottomCommunity">和同方向的人聊聊<i data-lucide="arrow-up-right"></i></button></div>
         </section>
-        <section class="login-view is-hidden" id="loginView" aria-labelledby="loginTitle">
-          <div class="login-copy">
-            <h1 id="loginTitle">机会留住，<br />下一步一起走。</h1>
-            <p>收藏心动的实习，记录投递进展。想交流时，再找一个同方向的搭子。</p>
-            <ol class="match-logic" aria-label="怎么配对">
-              <li><strong>留住机会</strong>收藏与投递进展随账号保存</li>
-              <li><strong>按需交流</strong>补充一句经历，再加入搭子池</li>
-              <li><strong>一起准备</strong>交换项目经验与求职思路</li>
-            </ol>
-            <p class="pool-countdown" id="poolCountdown">下次匹配还在算</p>
-            <p class="pool-rally" id="poolRally">现在进池，就差你了。</p>
-          </div>
-
-          <div class="login-stage">
-            <div class="mascot-wrap" aria-hidden="true">
-              <img src="assets/pingo-mascot.webp" alt="" />
-              <div class="float-note note-one">能互相教才配</div>
-              <div class="float-note note-two">周一、周三</div>
-            </div>
-            <form class="login-panel" id="loginForm" novalidate>
-              <div class="login-heading">
-                <h2>欢迎来拼个实习</h2>
-                <p id="loginHint">用邮箱继续，保存你的下一步。</p>
-              </div>
-              <label for="email">邮箱</label>
-              <div class="input-wrap">
-                <input id="email" name="email" type="email" autocomplete="email" placeholder="name@example.com" required />
-                <span class="input-status" aria-hidden="true"></span>
-              </div>
-              <div id="codeField" class="is-hidden">
-                <label for="otpCode">验证码</label>
-                <input id="otpCode" name="otpCode" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6 位验证码" />
-              </div>
-              <input id="inviteCode" name="inviteCode" type="hidden" value="" />
-              <button class="invite-claim" id="claimInvite" type="button">点击获得我的邀请码</button>
-            <label class="remember-row" for="rememberMe">
-              <input id="rememberMe" name="remember" type="checkbox" checked />
-              30 天内免登录
-            </label>
-            <label class="remember-row" for="acceptTerms">
-              <input id="acceptTerms" name="accept_terms" type="checkbox" />
-              我已满 18 周岁，并同意用户协议与隐私政策
-            </label>
-            <p class="form-error" id="formError" role="alert"></p>
-              <button class="primary-button" type="submit" id="loginSubmit">
-                <span id="loginSubmitLabel">继续</span>
-                <span class="arrow" aria-hidden="true">→</span>
-              </button>
-              <button type="button" class="text-button" data-destination="discover">先逛逛岗位</button>
-            </form>
+        <section id="communityGuest" class="jobs-workspace is-hidden" aria-labelledby="communityGuestTitle">
+          <div class="jobs-intro"><div><h1 id="communityGuestTitle">找个搭子，一起向前</h1><p>交换真实项目经验。</p></div></div>
+          <div class="jobs-empty guest-community">
+            <img src="assets/pingo-mascot.webp" width="80" height="80" alt="" />
+            <h2>还没有你的匹配</h2>
+            <p>你的档案和匹配仅在登录后可查看。</p>
+            <button type="button" id="joinCommunity">登录并找搭子</button>
+            <button type="button" class="text-button" data-destination="discover">先看实习岗位</button>
           </div>
         </section>
 
@@ -297,9 +255,30 @@
       <div id="sheetContent"></div>
     </div>
 
+    <dialog id="loginDialog" class="auth-dialog" aria-labelledby="loginTitle" aria-describedby="loginHint">
+      <button type="button" id="closeLogin" class="icon-command auth-close" aria-label="关闭登录" title="关闭登录"><i data-lucide="x" aria-hidden="true"></i></button>
+      <form id="loginForm" novalidate>
+        <h2 id="loginTitle">邮箱登录</h2>
+        <p id="loginHint">验证邮箱后，保存收藏与投递进展。</p>
+        <label for="email">邮箱</label>
+        <input id="email" name="email" type="email" autocomplete="email" placeholder="name@example.com" required aria-describedby="formError" />
+        <div id="codeField" class="is-hidden">
+          <div class="auth-code-label"><label for="otpCode">验证码</label><button type="button" class="text-button" id="changeLoginEmail">更换邮箱</button></div>
+          <input id="otpCode" name="otpCode" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="6 位验证码" aria-describedby="formError" />
+          <div class="auth-code-actions"><span>未收到？请查看垃圾邮件。</span><button type="button" class="text-button" id="resendCode">重新发送</button></div>
+        </div>
+        <input id="inviteCode" name="inviteCode" type="hidden" value="" />
+        <label class="remember-row" for="rememberMe"><input id="rememberMe" name="remember" type="checkbox" checked />30 天内免登录</label>
+        <label class="remember-row" for="acceptTerms"><input id="acceptTerms" name="accept_terms" type="checkbox" />我已满 18 周岁，并同意用户协议与隐私政策</label>
+        <p class="form-error" id="formError" role="alert"></p>
+        <button class="primary-button" type="submit" id="loginSubmit"><span id="loginSubmitLabel">发送验证码</span><i data-lucide="arrow-right" aria-hidden="true"></i></button>
+        <button type="button" class="text-button auth-browse" id="browseWithoutLogin">继续浏览</button>
+      </form>
+    </dialog>
+
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <script src="assets/lucide.min.js"></script>
-    <script src="app.js?v=20261024.6"></script>
-    <script src="jobs.js?v=20261024.6"></script>
+    <script src="app.js?v=20261202.1"></script>
+    <script src="jobs.js?v=20261202.1"></script>
   </body>
 </html>

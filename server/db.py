@@ -56,7 +56,10 @@ CREATE TABLE IF NOT EXISTS login_codes (
   email TEXT PRIMARY KEY,
   code TEXT NOT NULL,
   expires_at REAL NOT NULL,
-  attempts INTEGER NOT NULL DEFAULT 0
+  attempts INTEGER NOT NULL DEFAULT 0,
+  invite_code TEXT NOT NULL DEFAULT '',
+  accept_terms INTEGER NOT NULL DEFAULT 0,
+  sent_at REAL NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS matches (
@@ -235,7 +238,12 @@ MIGRATIONS = {
     },
     "matches": {"period": "TEXT NOT NULL DEFAULT ''"},
     "sessions": {"expires_at": "REAL NOT NULL DEFAULT 0"},
-    "login_codes": {"attempts": "INTEGER NOT NULL DEFAULT 0"},
+    "login_codes": {
+        "attempts": "INTEGER NOT NULL DEFAULT 0",
+        "invite_code": "TEXT NOT NULL DEFAULT ''",
+        "accept_terms": "INTEGER NOT NULL DEFAULT 0",
+        "sent_at": "REAL NOT NULL DEFAULT 0",
+    },
 }
 
 

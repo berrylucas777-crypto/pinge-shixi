@@ -2,7 +2,7 @@ from unittest.mock import patch
 
 import pytest
 
-from test_api import make_client
+from test_api import make_client, login_verified
 from server.sync_jobs import clean_text, normalize, store_board, sync, domestic_item, category
 from server.job_sources import parse_page
 
@@ -45,7 +45,7 @@ def test_tracking_is_private_persistent_and_survives_job_expiry(tmp_path, monkey
         endpoint = '/api/jobs/figma:1/action'
         assert client.patch(endpoint, json={'saved': True}).status_code == 401
         assert client.get('/api/jobs/mine').status_code == 401
-        assert client.post('/api/auth/enter', json={'email':'jobs-one@example.com','accept_terms':True}).status_code == 200
+        login_verified(client, 'jobs-one@example.com')
         assert client.patch(endpoint, json={'saved': True}).json()['saved'] == 1
         assert client.patch(endpoint, json={'stage':'interview'}).json()['saved'] == 1
         assert client.patch(endpoint, json={'stage':'invented'}).status_code == 422
@@ -57,7 +57,7 @@ def test_tracking_is_private_persistent_and_survives_job_expiry(tmp_path, monkey
         assert client.get('/api/jobs').json()['jobs'] == []
         assert client.get('/api/jobs/mine').json()['jobs'][0]['active'] == 0
         client.post('/api/auth/logout')
-        client.post('/api/auth/enter', json={'email':'jobs-two@example.com','accept_terms':True})
+        login_verified(client, 'jobs-two@example.com')
         assert client.get('/api/jobs/mine').json()['jobs'] == []
 
 

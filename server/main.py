@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 import os
 import re
@@ -39,6 +40,7 @@ ROOT = Path(__file__).resolve().parent.parent
 TZ = ZoneInfo("Asia/Shanghai")
 TONES = ["blue", "coral", "violet", "green", "yellow", "gray", "red", "pink", "cyan", "orange"]
 CODE_TTL = 10 * 60
+CODE_RESEND_SECONDS = 60
 SESSION_SHORT = 12 * 60 * 60
 SESSION_LONG = 30 * 24 * 60 * 60
 COOKIE_NAME = "pingo_session"
@@ -918,67 +920,103 @@ def renew_pool(user: dict = Depends(current_user)):
     return {"ok": True, "pool_pass": pool_pass(refreshed), "pool": pool_state()}
 
 
+def _login_code_hash(email: str, code: str) -> str:
+    return hmac.new(_secret_key().encode(), f"{email}:{code}".encode(), hashlib.sha256).hexdigest()
+
+
 @app.post("/api/auth/enter")
-def enter(body: EnterBody, request: Request, response: Response):
+def enter(body: EnterBody, request: Request):
     email = _normalize_email(body.email)
-    _rate_limit(f"enter:{request.client.host if request.client else 'unknown'}:{email}")
+    ip = request.client.host if request.client else "unknown"
+    _rate_limit(f"enter:{ip}:{email}")
+    _rate_limit(f"enter-ip:{ip}", 20)
     existing = get_user_by_email(email)
     invite = body.invite_code.strip().upper()
-    invited_by = None
     if invite and invite != EARLY_ACCESS_INVITE_CODE:
         with connect() as conn:
-            host = conn.execute("SELECT id FROM users WHERE referral_code=?", (invite,)).fetchone()
-        if not host:
-            raise HTTPException(400, "邀请码无效，可留空直接进入")
-        invited_by = host["id"]
-    if not existing:
-        if not body.accept_terms:
-            raise HTTPException(400, "请确认已满 18 周岁并同意用户协议与隐私政策")
-        code = _referral_code()
-        with connect() as conn:
-            while conn.execute("SELECT 1 FROM users WHERE referral_code=?", (code,)).fetchone():
-                code = _referral_code()
-            conn.execute(
-                "INSERT INTO users(email,name,letter,tone,referral_code,invited_by_user_id,consent_version,consented_at) VALUES(?,?,?,?,?,?,?,datetime('now'))",
-                (email, email.split("@", 1)[0][:20], email[0].upper(), TONES[sum(map(ord, email)) % len(TONES)], code, invited_by, "2026-09-03"),
-            )
-        existing = get_user_by_email(email)
-    elif invited_by and not existing.get("invited_by_user_id") and invited_by != existing["id"]:
-        with connect() as conn:
-            conn.execute("UPDATE users SET invited_by_user_id=? WHERE id=?", (invited_by, existing["id"]))
-        existing = get_user(existing["id"])
-    if email_configured():
-        code = f"{secrets.randbelow(1000000):06d}"
-        with connect() as conn:
-            conn.execute(
-                "INSERT INTO login_codes(email,code,expires_at,attempts) VALUES(?,?,?,0) ON CONFLICT(email) DO UPDATE SET code=excluded.code,expires_at=excluded.expires_at,attempts=0",
-                (email, code, time.time() + CODE_TTL),
-            )
-        if not send_mail(email, "拼个实习登录验证码", f"你的验证码是 {code}，10 分钟内有效。请勿转发给他人。"):
-            raise HTTPException(503, "验证码发送失败，请稍后重试")
-        return {"status": "code_sent", "email_configured": True}
-    token = _set_session(response, existing["id"], body.remember)
-    return {"status": "ok", "token": token, **serialize_me(existing)}
+            if not conn.execute("SELECT 1 FROM users WHERE referral_code=?", (invite,)).fetchone():
+                raise HTTPException(400, "邀请码无效，可留空直接进入")
+    if not existing and not body.accept_terms:
+        raise HTTPException(400, "请确认已满 18 周岁并同意用户协议与隐私政策")
+    if not email_configured():
+        raise HTTPException(503, "邮件验证服务暂不可用，你可以继续浏览岗位，请稍后重试")
+    code = f"{secrets.randbelow(1000000):06d}"
+    hashed = _login_code_hash(email, code)
+    now = time.time()
+    # Reserve the resend window across concurrent requests. Activate only after SMTP succeeds.
+    with connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        previous = conn.execute("SELECT sent_at FROM login_codes WHERE email=?", (email,)).fetchone()
+        if previous and previous["sent_at"] + CODE_RESEND_SECONDS > now:
+            retry = max(1, int(previous["sent_at"] + CODE_RESEND_SECONDS - now + 1))
+            raise HTTPException(429, "验证码刚刚发送，请稍后重试", headers={"Retry-After": str(retry)})
+        conn.execute(
+            """INSERT INTO login_codes(email,code,expires_at,attempts,invite_code,accept_terms,sent_at)
+            VALUES(?,?,0,0,?,?,?)
+            ON CONFLICT(email) DO UPDATE SET code=excluded.code,expires_at=0,attempts=0,
+            invite_code=excluded.invite_code,accept_terms=excluded.accept_terms,sent_at=excluded.sent_at""",
+            (email, hashed, invite, int(body.accept_terms), now),
+        )
+    sent = send_mail(email, "拼个实习登录验证码", f"你的验证码是 {code}，10 分钟内有效。请勿转发给他人。")
+    with connect() as conn:
+        if sent:
+            conn.execute("UPDATE login_codes SET expires_at=? WHERE email=? AND code=?", (time.time() + CODE_TTL, email, hashed))
+        else:
+            conn.execute("DELETE FROM login_codes WHERE email=? AND code=?", (email, hashed))
+    if not sent:
+        raise HTTPException(503, "验证码发送失败，请稍后重试；你仍可继续浏览岗位")
+    return {"status": "code_sent", "email_configured": True, "retry_after": CODE_RESEND_SECONDS}
 
 
 @app.post("/api/auth/verify")
 def verify(body: VerifyBody, request: Request, response: Response):
     email = _normalize_email(body.email)
     _rate_limit(f"verify:{request.client.host if request.client else 'unknown'}:{email}", 10)
+    error = None
+    user_id = None
+    # Code consumption and account creation are one transaction; attempts must commit on failure.
     with connect() as conn:
-        row = conn.execute("SELECT code,expires_at,attempts FROM login_codes WHERE email=?", (email,)).fetchone()
-        if row and row["attempts"] >= 6:
-            conn.execute("DELETE FROM login_codes WHERE email=?", (email,))
-            raise HTTPException(429, "验证码尝试次数过多，请重新获取")
-        if not row or not secrets.compare_digest(row["code"], body.code.strip()) or row["expires_at"] < time.time():
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute("SELECT * FROM login_codes WHERE email=?", (email,)).fetchone()
+        if not row or row["expires_at"] < time.time():
             if row:
-                conn.execute("UPDATE login_codes SET attempts=attempts+1 WHERE email=?", (email,))
-            raise HTTPException(400, "验证码不正确或已过期")
-        conn.execute("DELETE FROM login_codes WHERE email=?", (email,))
-    user = get_user_by_email(email)
-    if not user:
-        raise HTTPException(400, "请先提交邮箱")
-    token = _set_session(response, user["id"], body.remember)
+                conn.execute("DELETE FROM login_codes WHERE email=?", (email,))
+            error = (400, "验证码不正确或已过期，请重新获取")
+        elif row["attempts"] >= 6:
+            conn.execute("DELETE FROM login_codes WHERE email=?", (email,))
+            error = (429, "验证码尝试次数过多，请重新获取")
+        elif not secrets.compare_digest(row["code"], _login_code_hash(email, body.code.strip())):
+            attempts = row["attempts"] + 1
+            if attempts >= 6:
+                conn.execute("DELETE FROM login_codes WHERE email=?", (email,))
+                error = (429, "验证码尝试次数过多，请重新获取")
+            else:
+                conn.execute("UPDATE login_codes SET attempts=? WHERE email=?", (attempts, email))
+                error = (400, "验证码不正确或已过期")
+        else:
+            user = conn.execute("SELECT id,invited_by_user_id FROM users WHERE email=?", (email,)).fetchone()
+            inviter = conn.execute("SELECT id FROM users WHERE referral_code=?", (row["invite_code"],)).fetchone()
+            invited_by = inviter["id"] if inviter else None
+            if not user and not row["accept_terms"]:
+                error = (400, "请先同意用户协议与隐私政策并重新获取验证码")
+            elif not user:
+                referral = _referral_code()
+                while conn.execute("SELECT 1 FROM users WHERE referral_code=?", (referral,)).fetchone():
+                    referral = _referral_code()
+                user_id = conn.execute(
+                    """INSERT INTO users(email,name,letter,tone,referral_code,invited_by_user_id,consent_version,consented_at)
+                    VALUES(?,?,?,?,?,?,?,datetime('now'))""",
+                    (email, email.split("@", 1)[0][:20], email[0].upper(), TONES[sum(map(ord, email)) % len(TONES)], referral, invited_by, "2026-09-03"),
+                ).lastrowid
+            else:
+                user_id = user["id"]
+                if invited_by and not user["invited_by_user_id"] and invited_by != user_id:
+                    conn.execute("UPDATE users SET invited_by_user_id=? WHERE id=?", (invited_by, user_id))
+            conn.execute("DELETE FROM login_codes WHERE email=?", (email,))
+    if error:
+        raise HTTPException(*error)
+    user = get_user(user_id)
+    token = _set_session(response, user_id, body.remember)
     return {"status": "ok", "token": token, **serialize_me(user)}
 
 

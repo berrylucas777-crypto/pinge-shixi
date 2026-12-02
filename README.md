@@ -33,7 +33,11 @@ cp .env.example .env
 ./start.sh
 ```
 
-打开 `http://127.0.0.1:8000/`。SMTP 未配置时，本地会直接创建登录会话；生产环境应配置阿里云邮件推送。
+打开 `http://127.0.0.1:8000/`，默认先浏览岗位。登录使用可关闭的邮箱验证码弹窗，只有收藏、记录进展、投稿或加入搭子池时才需要验证；“找搭子”和“我的机会”的访客状态不会强制跳转登录。
+
+本地与生产均必须验证邮箱，不再因 SMTP 未配置而直接登录。缺配置或发送失败返回明确错误，仍可继续浏览。新账号只在验证通过后创建，验证码 10 分钟有效、60 秒后可重发、最多试错 6 次且仅可使用一次；数据库保存验证码摘要，不存明文。已有有效登录会话仍可免登录。
+
+真实收信需配置 `SMTP_HOST`、`SMTP_USER`、`SMTP_PASSWORD`，以及正确的端口、SSL 与发件人。生产使用阿里云邮件推送；不要提交密码。健康检查的 `email_configured=true` 仅表示字段齐全，不代表已投递到收件箱。自动化测试在临时数据库内模拟邮件服务，不会发送真实邮件。
 
 ## 测试
 
@@ -41,6 +45,15 @@ cp .env.example .env
 .venv/bin/python -m pip install -r requirements-dev.txt
 PYTHONPYCACHEPREFIX=/tmp/pinge-pycache .venv/bin/python -m pytest -q
 node --check app.js
+node --check jobs.js
+```
+
+浏览器回归可单独运行（使用临时数据库和模拟邮件，不向真实邮箱发送）：
+
+```bash
+.venv/bin/python -m pip install playwright
+.venv/bin/python -m playwright install chromium
+RUN_BROWSER_TESTS=1 .venv/bin/python -m pytest tests/test_auth_browser.py -q
 ```
 
 ## 生产部署

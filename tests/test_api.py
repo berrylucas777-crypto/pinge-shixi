@@ -16,6 +16,9 @@ def make_client(tmp_path, monkeypatch):
     db.DB_PATH = tmp_path / "pingo-test.db"
     main = importlib.import_module("server.main")
     main._auth_attempts.clear()
+    monkeypatch.setattr(main, "email_configured", lambda: True)
+    monkeypatch.setattr(main, "send_mail", lambda to, subject, body, **kw: subject == "拼个实习登录验证码")
+    monkeypatch.setattr(main.secrets, "randbelow", lambda n: 123456)
     return TestClient(main.app), db
 
 
@@ -30,10 +33,17 @@ def extra_client():
     return TestClient(main.app)
 
 
-def register_and_onboard(client, email="tester@example.com"):
+def login_verified(client, email="tester@example.com"):
     entered = client.post("/api/auth/enter", json={"email": email, "remember": True, "accept_terms": True})
     assert entered.status_code == 200, entered.text
-    assert entered.json()["status"] == "ok"
+    assert entered.json()["status"] == "code_sent"
+    verified = client.post("/api/auth/verify", json={"email": email, "code": "123456", "remember": True})
+    assert verified.status_code == 200, verified.text
+    return verified.json()
+
+
+def register_and_onboard(client, email="tester@example.com"):
+    login_verified(client, email)
     onboarded = client.post(
         "/api/me/onboard",
         json={
@@ -139,6 +149,8 @@ def test_contact_mail_includes_matched_email(tmp_path, monkeypatch):
     captured = []
 
     def fake_send(to, subject, body, reply_to=None):
+        if subject == "拼个实习登录验证码":
+            return True
         captured.append({"to": to, "subject": subject, "body": body, "reply_to": reply_to})
         return True
 
@@ -176,15 +188,16 @@ def test_early_access_invite_does_not_require_an_existing_referrer(tmp_path, mon
             json={"email": "early-access@example.com", "invite_code": "PINGO-START", "remember": True, "accept_terms": True},
         )
         assert response.status_code == 200, response.text
-        assert response.json()["user"]["referral_code"].startswith("PINGO-")
+        assert response.json()["status"] == "code_sent"
+        verified = client.post("/api/auth/verify", json={"email": "early-access@example.com", "code": "123456"})
+        assert verified.json()["user"]["referral_code"].startswith("PINGO-")
 
 
 def test_data_admin_can_preview_and_import_authorized_ocr_text(tmp_path, monkeypatch):
     monkeypatch.setenv("DATA_ADMIN_EMAILS", "data-admin@example.com")
     client, db = make_client(tmp_path, monkeypatch)
     with client:
-        entered = client.post("/api/auth/enter", json={"email": "data-admin@example.com", "remember": True, "accept_terms": True})
-        assert entered.status_code == 200
+        login_verified(client, "data-admin@example.com")
         preview = client.post(
             "/api/admin/imports/preview",
             json={
@@ -245,6 +258,8 @@ def test_four_rounds_then_pause_until_verify(tmp_path, monkeypatch):
     captured = []
 
     def fake_send(to, subject, body, reply_to=None):
+        if subject == "拼个实习登录验证码":
+            return True
         captured.append({"to": to, "subject": subject, "body": body})
         return True
 

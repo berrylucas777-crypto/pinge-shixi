@@ -1,11 +1,10 @@
-from test_api import make_client
+from test_api import make_client, login_verified
 from test_jobs import job
 from server.sync_jobs import store_board
 
 
 def login(client, email):
-    response = client.post('/api/auth/enter', json={'email': email, 'accept_terms': True})
-    assert response.status_code == 200
+    login_verified(client, email)
 
 
 def content(**changes):
