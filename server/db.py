@@ -213,6 +213,30 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_exchange_pending ON exchanges(sender_id,re
 CREATE UNIQUE INDEX IF NOT EXISTS idx_question_answer ON exchanges(question_id,recipient_id) WHERE question_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_exchange_recipient ON exchanges(recipient_id, id);
 CREATE INDEX IF NOT EXISTS idx_exchange_sender ON exchanges(sender_id, id);
+CREATE TABLE IF NOT EXISTS job_partner_intents (
+  job_id TEXT NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  purpose TEXT NOT NULL CHECK(purpose IN ('consult','prepare')),
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY(job_id,purpose,user_id)
+);
+CREATE TABLE IF NOT EXISTS exchange_messages (
+  id INTEGER PRIMARY KEY,
+  exchange_id INTEGER NOT NULL REFERENCES exchanges(id) ON DELETE CASCADE,
+  sender_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL DEFAULT 'text',
+  body TEXT NOT NULL,
+  client_id TEXT,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(exchange_id,sender_id,client_id)
+);
+CREATE INDEX IF NOT EXISTS idx_exchange_messages ON exchange_messages(exchange_id,id);
+CREATE TABLE IF NOT EXISTS exchange_reads (
+  exchange_id INTEGER NOT NULL REFERENCES exchanges(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  last_read_id INTEGER NOT NULL,
+  PRIMARY KEY(exchange_id,user_id)
+);
 CREATE TABLE IF NOT EXISTS exchange_notes (
   exchange_id INTEGER NOT NULL REFERENCES exchanges(id) ON DELETE CASCADE,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -288,6 +312,7 @@ MIGRATIONS = {
         "reminder_count": "INTEGER NOT NULL DEFAULT 0",
         "last_round_period": "TEXT NOT NULL DEFAULT ''",
     },
+    "exchanges": {"purpose": "TEXT NOT NULL DEFAULT 'consult'", "allow_email": "INTEGER NOT NULL DEFAULT 1"},
     "matches": {"period": "TEXT NOT NULL DEFAULT ''"},
     "sessions": {"expires_at": "REAL NOT NULL DEFAULT 0"},
     "login_codes": {

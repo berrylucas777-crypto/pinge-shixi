@@ -5,15 +5,15 @@
   const icon = name => '<i data-lucide="' + name + '" aria-hidden="true"></i>';
   const icons = () => window.lucide?.createIcons();
   const request = (path, method, data) => api('/api/talk/' + path, {method, body: data === undefined ? undefined : JSON.stringify(data)});
-  const go = place => window.PingoJobs.navigate(place);
+  const go = (place, explicit = false) => window.PingoJobs.navigate(place, explicit);
   const input = $('#talkQuestion');
   const guides = [...document.querySelectorAll('.guide-card')];
   let feed = 'all', notes = [], jobs = [], loading = false, failed = [];
-  const stateNames = {pending:'待回复', accepted:'已同意约聊', written:'已文字回复', declined:'这次不方便', historical:'以前的联系'};
+  const stateNames = {pending:'待回复', chatting:'站内聊天', closed:'对话已结束', accepted:'已同意约聊', written:'已文字回复', declined:'这次不方便', historical:'以前的联系'};
   let q = '', job = null, pending = null, generation = 0, accountRevision = 0;
-  let entries = [], saved = [], ownTopic = '', visiblePeople = [];
+  let entries = [], saved = [], signals = [], ownTopic = '', visiblePeople = [];
   let sharedKey = new URLSearchParams(location.search).get('ask');
-  let inboxFilter = 'all';
+  let inboxFilter = 'all', suggested = [], lastInboxPaint = '', inboxVersion = null, mineSequence = 0;
 
   function withAccount(hint, next, onCancel) {
     if (me?.user) return next();
@@ -32,8 +32,8 @@
   }
 
   function reset() {
-    accountRevision++;
-    pending = null; entries = []; saved = []; ownTopic = ''; inboxFilter = 'all'; visiblePeople = [];
+    accountRevision++; suggested = []; lastInboxPaint = ''; inboxVersion = null; window.PingoPartners?.reset();
+    pending = null; entries = []; saved = []; signals = []; ownTopic = ''; inboxFilter = 'all'; visiblePeople = [];
     $('#incomingCount').classList.add('is-hidden');
     $('#talkInbox').replaceChildren(); clearSearch();
   }
@@ -50,14 +50,14 @@
 
   async function loadMine() {
     if (!me?.user) return;
-    const revision = accountRevision;
+    const revision = accountRevision, seq = ++mineSequence;
     const data = await api('/api/talk/mine');
-    if (revision !== accountRevision) return;
-    entries = data.exchanges; saved = data.questions; ownTopic = data.topic;
-    const count = entries.filter(e => e.incoming && e.status === 'pending').length;
+    if (revision !== accountRevision || seq !== mineSequence) return;
+    entries = data.exchanges; saved = data.questions; signals = data.job_intents || []; ownTopic = data.topic;
+    const count = entries.reduce((sum,e) => sum + e.unread + Number(e.incoming && e.status === 'pending'), 0);
     const badge = $('#incomingCount');
     badge.textContent = count;
-    badge.setAttribute('aria-label', count + ' 个待回复邀请');
+    badge.setAttribute('aria-label', count + ' 条新邀请或未读消息');
     badge.classList.toggle('is-hidden', !count);
   }
 
@@ -68,13 +68,6 @@
   }
 
   function currentQuestion() { return input.value.trim() || q; }
-
-  async function fromJob(j) {
-    job = j; sharedKey = null; feed = 'all';
-    q = '想了解' + j.title + '的工作日常，入职前最该问清什么？';
-    input.value = q;
-    await go('community');
-  }
 
   function showSection(selector, visible) {
     $(selector).classList.toggle('is-hidden', !visible);
@@ -124,6 +117,7 @@
 
   async function home() {
     const id = ++generation;
+    $('#matchPrompt').textContent = me?.user?.looking_for ? '我想请教 · ' + me.user.looking_for : '带上一个想问的问题，找到做过相关项目的人。';
     $('#questionJob').innerHTML = jobLink(job);
     $('#topicTitle').textContent = q ? '能聊这个问题的人' : '开放话题';
     if (sharedKey) renderShared(sharedKey); else $('#sharedQuestion').replaceChildren();
@@ -159,22 +153,44 @@
     home();
   }
 
-  function pendingFor(id) { return entries.find(e => !e.incoming && e.peer_id === id && e.status === 'pending'); }
-
-  function askPerson(id, name, topic, draft, sourceJob = null) {
-    if (pendingFor(id)) { return go('talks'); }
+  function connection(id) {
+    return entries.find(e => e.peer_id === id && ['chatting','accepted'].includes(e.status)) ||
+      entries.find(e => e.peer_id === id && e.status === 'pending');
+  }
+  function contactLabel(id, first = '发起一对一交流') {
+    const e = connection(id);
+    return !e ? first : e.status !== 'pending' ? '继续聊天' : e.incoming ? '回应邀请' : '查看已发邀请';
+  }
+  function startMatch(match) {
+    const p = match.person;
+    if (match.direction !== 'offer') return askPerson(p.id, p.name, match.can_share);
+    const draft = '看到你想了解“' + match.wants.slice(0,130) + '”。我做过相关项目，可以聊聊我的做法。';
+    return askPerson(p.id, p.name, match.wants, draft, null, 'offer');
+  }
+  async function askPerson(id, name, topic, draft, sourceJob = null, purpose = 'consult', back = null) {
+    if (me?.user) {
+      try { await loadMine(); } catch (error) { showToast(error.message); return; }
+      const e = connection(id);
+      if (e) {
+        closeSheet(); await go('talks');
+        await window.PingoPartners.open(e, sourceJob && e.status !== 'pending' && (e.job?.id !== sourceJob.id || e.purpose !== purpose) ? draft : '');
+        return;
+      }
+    }
     const value = draft ?? (me?.user?.looking_for || '');
-    openSheet('<h2 id="sheetTitle">向' + esc(name) + '提问</h2>' +
-      (topic ? '<p class="talk-context">对方做过 · ' + esc(topic) + '</p>' : '') +
+    openSheet('<h2 id="sheetTitle">' + (purpose === 'prepare' ? '约' + esc(name) + '一起准备' : purpose === 'offer' ? '向' + esc(name) + '分享经验' : '向' + esc(name) + '请教') + '</h2>' +
+      (topic ? '<p class="talk-context">交流依据 · ' + esc(topic) + '</p>' : '') +
       (sourceJob ? '<p>' + esc(jobText(sourceJob)) + '</p>' : '') +
-      '<form id="composeInvite"><label for="inviteQuestion">你最想问什么？</label><textarea id="inviteQuestion" rows="2" minlength="2" maxlength="600" required placeholder="想问问你，当时是怎么做的？">' + esc(value) +
-      '</textarea><p class="sheet-note">对方可文字回复或婉拒。同意约聊后，双方才会看到彼此邮箱。</p><p id="talkFormError" role="alert"></p><button class="primary-button">发送请教邀请 ' + icon('arrow-right') + '</button></form>');
+      '<form id="composeInvite"><label for="inviteQuestion">' + (purpose === 'prepare' ? '你想一起准备什么？' : purpose === 'offer' ? '你愿意聊哪段经验？' : '你最想问什么？') + '</label><textarea id="inviteQuestion" rows="2" minlength="2" maxlength="600" required placeholder="想问问你，当时是怎么做的？">' + esc(value) +
+      '</textarea><p class="sheet-note">对方可以同意站内聊天、仅回复一次或婉拒。邮箱不会公开。</p><p id="talkFormError" role="alert"></p><button class="primary-button">' + (purpose === 'prepare' ? '发送一起准备邀请' : purpose === 'offer' ? '发送分享邀请' : '发送请教邀请') + ' ' + icon('arrow-right') + '</button></form>' +
+      (back ? '<button type="button" id="backToJob" class="talk-link">返回岗位里的搭子</button>' : ''));
+    if (back) $('#backToJob').onclick = () => { closeSheet(); back(); };
     icons();
     $('#composeInvite').onsubmit = event => {
       event.preventDefault();
       const question = $('#inviteQuestion').value.trim();
-      const payload = {recipient_id:id, question, job_id:sourceJob?.id || null};
-      const reopen = () => askPerson(id, name, topic, question, sourceJob);
+      const payload = {recipient_id:id, question, job_id:sourceJob?.id || null, purpose, allow_email:false};
+      const reopen = () => askPerson(id, name, topic, question, sourceJob, purpose, back);
       const send = async () => {
         try {
           await request('invites', 'POST', payload);
@@ -184,12 +200,12 @@
           $('#talkFormError').textContent = error.message;
         }
       };
-      run(event.submitter, () => withAccount('验证邮箱后发出这个问题，并在“我的交流”接收回复。', send, reopen));
+      run(event.submitter, () => withAccount(purpose === 'consult' ? '验证邮箱后发出这个问题，并在“我的搭子”接收回复。' : '验证邮箱后发送邀请，在“我的搭子”接收回复。', send, reopen));
     };
   }
 
   function recommendations() {
-    return go('matches');
+    return go('matches', true);
   }
 
   async function editTopic(draft = null, replacing = false) {
@@ -222,7 +238,7 @@
   function shareDialog(key) {
     const link = new URL('/', location.origin);
     link.searchParams.set('ask', key);
-    openSheet('<h2 id="sheetTitle">请朋友回答</h2><p>持有链接的人能看到这个问题和相关岗位，回答会回到你的“我的交流”。删除保存的问题后，链接失效。</p>' +
+    openSheet('<h2 id="sheetTitle">请朋友回答</h2><p>持有链接的人能看到这个问题和相关岗位，回答会回到你的“我的搭子”。删除保存的问题后，链接失效。</p>' +
       '<label for="shareUrl">问题链接</label><input id="shareUrl" readonly value="' + esc(link.href) + '"><button id="copyQuestionLink" class="primary-button">复制问题链接</button>');
     $('#copyQuestionLink').onclick = async () => {
       try { await navigator.clipboard.writeText(link.href); showToast('问题链接已复制'); }
@@ -232,7 +248,7 @@
 
   async function saveQuestion(text, source, share) {
     if (!text || text.trim().length < 2) { input.focus(); showToast('先写下想问的问题'); return; }
-    await withAccount(share ? '登录后生成问题链接，朋友可以直接回答。' : '登录后把问题保存到“我的交流”。', async () => {
+    await withAccount(share ? '登录后生成问题链接，朋友可以直接回答。' : '登录后把问题保存到“我的搭子”。', async () => {
       const record = await request('questions','POST',{question:text,job_id:source?.id || null});
       if (share) shareDialog((await request('questions/' + record.id + '/share','POST')).key);
       else { await go('talks'); showToast('问题已保存'); }
@@ -268,27 +284,6 @@
     return stateNames[e.status];
   }
 
-  function exchangeCard(e) {
-    const btn = (name, label) => '<button type="button" class="talk-link" data-action="' + name + '">' + label + '</button>';
-    let content = '<article class="inbox-card" data-exchange="' + e.id + '"><div class="exchange-meta"><small>' +
-      (e.incoming ? '来自 ' : '发给 ') + esc(e.peer_name) + '</small><span>' + esc(statusText(e)) + '</span></div><h3>' + esc(e.question) + '</h3>';
-    if (e.job) content += '<p class="talk-muted">' + jobLink(e.job) + '</p>';
-    if (e.answer) content += '<p class="written-reply"><strong>文字回复</strong>' + esc(e.answer) + '</p>';
-    if (e.peer_email) content += '<p>双方已同意交换邮箱 <a href="mailto:' + esc(encodeURIComponent(e.peer_email)) + '">' + esc(e.peer_email) + '</a></p>';
-    if (e.status === 'pending' && e.incoming) content += '<div class="question-tools">' +
-      btn('write','文字回复') + btn('accept','同意约聊并交换邮箱') + btn('decline','这次不方便') + '</div>';
-    if (e.status === 'pending' && !e.incoming) {
-      const notice = {sent:'邮件提醒已发送', failed:'邮件提醒未发出', sending:'邮件提醒处理中'};
-      content += '<p class="talk-muted">已进入对方站内收件箱 · ' + notice[e.mail_state] + '</p>';
-      if (e.mail_state !== 'sent') content += btn('retry','重试邮件提醒');
-    }
-    if (['written','accepted','historical'].includes(e.status)) {
-      if (e.next_step) content += '<p class="private-note"><strong>我的下一步</strong>' + esc(e.next_step) + '</p>';
-      content += btn('note', e.next_step || e.completed ? '编辑我的记录' : '记下聊后的下一步');
-    }
-    return content + '</article>';
-  }
-
   function noteDialog(e) {
     openSheet('<h2 id="sheetTitle">聊后的下一步</h2><p>' + esc(e.question) +
       '</p><form id="noteForm"><label for="nextStep">记给自己</label><textarea id="nextStep" rows="2" maxlength="500" placeholder="比如，把留存分析整理成需求优先级案例。">' +
@@ -304,31 +299,79 @@
   }
 
   function drawInbox() {
-    const active = entries.filter(e => inboxFilter === 'all' || (inboxFilter === 'in') === e.incoming);
-    const chips = [['all','全部交流'],['in','收到的'],['out','发出的']].map(([key,label]) =>
+    const previous = $('#talkInbox').contains(document.activeElement) ? document.activeElement?.dataset : null;
+    const active = entries.filter(e => inboxFilter === 'all' || (inboxFilter === 'new' ? e.unread || (e.incoming && e.status === 'pending') :
+      ['chatting','accepted'].includes(e.status)));
+    const byPeer = new Map();
+    for (const e of active) {
+      if (!byPeer.has(e.peer_id)) byPeer.set(e.peer_id, []);
+      byPeer.get(e.peer_id).push(e);
+    }
+    const chips = [['all','全部'],['new','待回应与未读'],['chat','聊天中']].map(([key,label]) =>
       '<button class="filter-chip" aria-pressed="' + (key === inboxFilter) + '" data-inbox-filter="' + key + '">' + label + '</button>').join('');
+    const threads = [...byPeer.values()].map(([first,...older]) => window.PingoPartners.cell(first, statusText(first)) +
+      (older.length ? '<details class="older-threads"><summary>与这位搭子的其他交流（' + older.length + '）</summary>' + older.map(e => window.PingoPartners.cell(e, statusText(e))).join('') + '</details>' : '')).join('');
     const drafts = saved.map(s => '<article class="saved-question" data-draft="' + s.id + '"><h3>' + esc(s.question) + '</h3>' +
       (s.job ? '<p>' + jobLink(s.job) + '</p>' : '') +
       '<div class="question-tools"><button class="talk-link" data-action="search">继续找人</button><button class="talk-link" data-action="share">请朋友回答</button><button class="talk-link" data-action="remove">删除问题</button></div></article>').join('');
-    $('#talkInbox').innerHTML = '<div class="inbox-filters">' + chips + '</div>' +
-      (active.map(exchangeCard).join('') || '<p class="talk-empty">' + (me?.user ? '这里还没有交流记录。' : '收到的请教和发出的邀请会保存在这里。') + '<button type="button" id="firstAsk" class="talk-link">从一个问题开始</button></p>') +
-      (drafts ? '<h2 class="saved-heading">保存的问题</h2>' + drafts : '');
+    const peers = suggested.filter(m => !entries.some(e => m.person.id === e.peer_id && ['accepted','chatting','pending'].includes(e.status)));
+    const invites = peers.length ? '<section class="suggested-partners"><h2>已匹配，还没聊过</h2>' +
+      peers.map(m => '<button class="partner-row" data-suggest="' + m.person.id + '"><span class="peer-mark">' + icon('user-round') +
+        '</span><span class="peer-copy"><strong>' + esc(m.person.name) + '</strong><span>' + esc(m.can_share || m.reason) +
+        '</span></span><span class="row-cta">打个招呼</span></button>').join('') + '</section>' : '';
+    const empty = me?.user ? entries.length ? '这个分类暂时没有消息。' : '还没有邀请。找到想聊的人后，在推荐卡上发出第一个问题。' : '登录后可以查看自己的邀请和对话。也可以先按经历找人。';
+    const html = (entries.length ? '<div class="inbox-filters">' + chips + '</div>' : '') +
+      (threads || '<div class="partners-empty"><strong>' + (entries.length ? '暂时没有新动态' : '第一段对话，从匹配开始') +
+        '</strong><p>' + empty + '</p><button type="button" id="firstAsk" class="talk-link">去匹配搭子 →</button></div>') +
+      (inboxFilter === 'all' ? invites : '') +
+      (signals.length ? '<details class="saved-questions"><summary>我开放的岗位匹配意向（' + signals.length + '）</summary>' +
+        signals.map(s => '<a class="signal-link" href="/?' + esc(new URLSearchParams({job:s.job_id, people:s.purpose}).toString()) +
+          '"><small>' + (s.purpose === 'prepare' ? '一起准备' : '我愿分享') + '</small><span>' + esc(s.title) +
+          '</span>' + icon('chevron-right') + '</a>').join('') + '</details>' : '') +
+      (drafts ? '<details class="saved-questions"><summary>我保存的问题（' + saved.length + '）</summary>' + drafts + '</details>' : '');
+    if (html === lastInboxPaint && $('#talkInbox').childElementCount) return;
+    lastInboxPaint = html;
+    $('#talkInbox').innerHTML = html; icons();
+    if (previous?.thread) $('#talkInbox [data-thread="' + previous.thread + '"]')?.focus({preventScroll:true});
+    if (previous?.inboxFilter) $('#talkInbox [data-inbox-filter="' + previous.inboxFilter + '"]')?.focus({preventScroll:true});
   }
 
   async function inbox() {
-    if (!me?.user) {
-      drawInbox();
-      return;
-    }
-    try { await loadMine(); if (me?.user) drawInbox(); }
-    catch (error) { $('#talkInbox').innerHTML = '<p class="talk-empty">' + esc(error.message) + ' <button class="talk-link" id="retryInbox">重新加载</button></p>'; }
+    if (!me?.user) { drawInbox(); return; }
+    const rev = accountRevision;
+    try {
+      const [_, data] = await Promise.all([loadMine(), me.user.profile_complete ? api('/api/matches') : Promise.resolve({matches:[]})]);
+      if (!me?.user || rev !== accountRevision) return;
+      suggested = data.matches; drawInbox();
+    } catch (error) { lastInboxPaint = ''; $('#talkInbox').innerHTML = '<p class="talk-empty">' + esc(error.message) + ' <button class="talk-link" id="retryInbox">重新加载</button></p>'; }
   }
+
+  let checking = false;
+  async function refreshActivity() {
+    if (document.hidden || !me?.user || checking || $('#chatDialog').open) return;
+    checking = true;
+    try {
+      const rev = accountRevision, v = JSON.stringify(await api('/api/talk/activity'));
+      if (rev === accountRevision && v !== inboxVersion) {
+        await loadMine(); inboxVersion = v;
+        if (!$('#talksView').classList.contains('is-hidden')) drawInbox();
+      }
+    } catch (_) { /* The next visible poll retries. */ } finally { checking = false; }
+  }
+  setInterval(refreshActivity, 9000);
+  window.addEventListener('focus', refreshActivity);
+  document.addEventListener('visibilitychange', refreshActivity);
 
   $('#talkInbox').onclick = event => {
     const b = event.target.closest('button');
     if (!b) return;
-    if (b.id === 'firstAsk') return go('community');
+    if (b.id === 'firstAsk') return recommendations();
     if (b.id === 'retryInbox') return inbox();
+    if (b.dataset.thread) return run(null, () => window.PingoPartners.open(entries.find(e => e.id === Number(b.dataset.thread))));
+    if (b.dataset.suggest) {
+      const m = suggested.find(x => x.person.id === Number(b.dataset.suggest));
+      if (m) return startMatch(m);
+    }
     if (b.dataset.inboxFilter) { inboxFilter = b.dataset.inboxFilter; drawInbox(); return; }
     const box = b.closest('[data-exchange],[data-draft]');
     if (!box) return;
@@ -343,13 +386,6 @@
         }
         return;
       }
-      const e = entries.find(row => row.id === Number(box.dataset.exchange));
-      const path = 'invites/' + e.id;
-      if (action === 'write') return writtenReply(e.question, answer => request(path + '/respond','POST',{action:'written', answer}));
-      if (action === 'note') return noteDialog(e);
-      if (action === 'retry') await request(path + '/notify','POST');
-      if (action === 'accept' || action === 'decline') await request(path + '/respond','POST',{action:action === 'accept' ? 'accepted' : 'declined'});
-      await inbox();
     });
   };
 
@@ -399,7 +435,7 @@
   }
 
   window.PingoTalk = {
-    hasPending: () => Boolean(pending), withAccount, home, inbox, fromJob, clearSearch, currentQuestion, askPerson, pendingFor, recommendations, reset,
+    hasPending: () => Boolean(pending), withAccount, home, inbox, clearSearch, currentQuestion, askPerson, contactLabel, startMatch, recommendations, writtenReply, noteDialog, loadMine, reset,
     shareFromProfile: () => {
       const question = me?.user?.looking_for;
       if (question) run(null, () => saveQuestion(question, null, true));
@@ -410,7 +446,7 @@
       const action = pending; pending = null;
       const inInbox = !$('#talksView').classList.contains('is-hidden');
       if (action || !inInbox) {
-        try { await loadMine(); if (inInbox) drawInbox(); }
+        try { await loadMine(); if (inInbox) drawInbox(); if (!resultsView.classList.contains('is-hidden')) renderMatches(); }
         catch (error) { showToast(error.message); }
       }
       if (action) await run(null, async () => {

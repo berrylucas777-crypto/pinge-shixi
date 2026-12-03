@@ -31,6 +31,7 @@ from .db import connect, init_db
 from .jev import configured as jev_configured
 from .mailer import email_configured, send_mail
 from .matching import rank_matches, score_pair
+from .partners import display_name
 from .intent import infer_tags, split_intro, topic_overlap
 from . import exchanges
 from .jobs import create_router as jobs_router
@@ -641,8 +642,10 @@ def purge_seed_users() -> None:
             conn.execute(f"DELETE FROM users WHERE id IN ({placeholders})", ids)
 
 
-def list_candidates(exclude_id: int, *, live_only: bool = True) -> list[dict]:
-    query = "SELECT * FROM users WHERE id!=? AND name!='' AND experience!=''"
+def list_candidates(exclude_id: int, *, live_only: bool = True, include_questions: bool = False) -> list[dict]:
+    # Question-only profiles can receive matched offers without entering the directory of experience sharers.
+    scope = "(experience!='' OR looking_for!='')" if include_questions else "experience!=''"
+    query = "SELECT * FROM users WHERE id!=? AND name!='' AND " + scope
     if live_only:
         query += f" AND IFNULL(is_seed,0)=0 AND email NOT LIKE '%@pingo.local' AND {_pool_active_clause()}"
     with connect() as conn:
@@ -658,7 +661,7 @@ def preferred_id(user_id: int) -> Optional[int]:
 
 def _store_matches(user: dict, period: str) -> list[dict]:
     prefer = preferred_id(user["id"])
-    candidates = [person for person in list_candidates(user["id"]) if person.get("ask_scope") != "off"]
+    candidates = [person for person in list_candidates(user["id"], include_questions=True) if person.get("ask_scope") != "off"]
     scored = rank_matches(user, candidates, prefer)
     with connect() as conn:
         conn.execute("DELETE FROM matches WHERE user_id=?", (user["id"],))
@@ -811,9 +814,7 @@ def recompute_matches(user: dict, force: bool = False) -> list[dict]:
 
 
 def _public_person(user: dict, viewer: dict) -> dict:
-    name = user.get("name") or "搭子"
-    if name == user["email"].partition("@")[0] or "@" in name:
-        name = "一位搭子"
+    name = display_name(user)
     return {
         "id": user["id"],
         "name": name,
@@ -826,7 +827,7 @@ def _public_person(user: dict, viewer: dict) -> dict:
         "experience": user.get("experience") or "",
         "looking_for": user.get("looking_for") or "",
         "tags": user.get("tags") or [],
-        "letter": user.get("letter") or name[:1],
+        "letter": name[-2:] if name.startswith("搭子 ") else name[:1],
         "tone": user.get("tone") or "blue",
         "same_city": bool(viewer.get("city") and viewer.get("city") == user.get("city")),
         "ask_scope": user.get("ask_scope", "matches"),
@@ -866,7 +867,7 @@ def serialize_matches(user: dict) -> list[dict]:
             continue
         results.append({
             "rank": len(results) + 1, "unlocked": True, "score": row["score"], "reason": evidence["reason"],
-            "can_share": evidence["can_share"], "wants": evidence["wants"],
+            "can_share": evidence["can_share"], "wants": evidence["wants"], "direction": evidence["direction"],
             "shared_tags": evidence["shared_tags"], "contacted": candidate["id"] in contacted,
             "person": _public_person(candidate, user),
         })
@@ -1140,12 +1141,17 @@ def early_match(user: dict = Depends(current_user)):
     if fresh.get("pool_status") == "paused":
         raise HTTPException(403, "这 4 轮用完了，先去邮箱确认")
     latest = _latest_due_slot()
-    if latest and fresh.get("last_round_period") == _slot_period(latest):
-        return {"matches": serialize_matches(fresh), "pool": pool_state(), "already": True}
+    scheduled = latest and fresh.get("last_round_period") == _slot_period(latest)
+    if scheduled:
+        existing = serialize_matches(fresh)
+        if existing:
+            return {"matches": existing, "pool": pool_state(), "already": True}
     if live_pool_count() < _pool_min():
         raise HTTPException(409, "池里还不到 2 人，先等等")
     _rate_limit(f"early-match:{user['id']}", 10, 3600)
-    _store_matches(fresh, "early-" + _now().strftime("%Y-%m-%d-%H%M"))
+    # A newcomer can supply the missing experience after an empty scheduled round.
+    period = _slot_period(latest) if scheduled else "early-" + _now().strftime("%Y-%m-%d-%H%M")
+    _store_matches(fresh, period)
     refreshed = get_user(user["id"])
     return {"matches": serialize_matches(refreshed), "pool": pool_state()}
 

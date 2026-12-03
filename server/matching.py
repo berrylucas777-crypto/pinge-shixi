@@ -30,12 +30,15 @@ def score_pair(user: dict, candidate: dict, preferred_id: Optional[int] = None) 
     city = bool(user.get("prefer_same_city", True) and user.get("city") and user["city"] == candidate.get("city"))
     preferred = preferred_id == candidate["id"]
     score = min(99, min(65, 6 * direct) + min(22, 2 * reverse) + 2 * city + 9 * preferred)
+    direction = "mutual" if direct and reverse else "ask" if direct else "offer" if reverse else ""
     if direct:
         reason = f"你的问题涉及{'、'.join(topics[:2]) or '相近的项目内容'}，可以从对方的这段经历问起。"
+        if reverse:
+            reason += "你也有对方想了解的项目经历。"
     else:
         reason = "对方想了解的内容与你做过的事相关，可以从你的项目聊起。" if reverse else ""
     return {"candidate_id": candidate["id"], "score": score, "reason": reason, "can_share": offer,
-            "wants": other_want, "shared_tags": topics[:4], "relevant": bool(direct or reverse)}
+            "wants": other_want, "shared_tags": topics[:4], "direction": direction, "relevant": bool(direct or reverse)}
 
 
 SHORTLIST = 8

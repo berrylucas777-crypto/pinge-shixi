@@ -130,3 +130,84 @@ details[open] > summary > .read-chevron, .public-note[open] summary > svg { tran
   .match-deck:has(.exchange-match), .match-deck.has-five:has(.exchange-match) { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; }
   .exchange-match { flex: 0 0 71%; min-width: 0; scroll-snap-align: start; }
 }
+
+/* Match first, then browse evidence or continue the relationship. */
+.match-entry { display:flex; align-items:center; justify-content:space-between; gap:18px; padding:22px 24px; margin:0 0 22px; border:1px solid #cddde1; border-radius:16px; background:linear-gradient(112deg,#ecf4f5,#f7f9f7 80%); }
+.match-kicker,.browse-heading,.partners-heading,.chat-head,.chat-compose {display:flex;align-items:center}
+.match-kicker { gap:7px; color:#446971; font-size:12px; font-weight:650; letter-spacing:.035em }
+.match-kicker svg {width:16px;height:16px}
+.match-entry h1 { margin:7px 0 5px; font-size:clamp(23px,3vw,32px); line-height:1.25; letter-spacing:-.025em; }
+.match-entry p,.partners-heading p {margin:0;color:#4e6672;font-size:14px;line-height:1.55}
+.match-entry #joinCommunity,.thread-primary,.chat-send {display:inline-flex; align-items:center; justify-content:center; gap:10px; min-height:42px; padding:9px 17px; border:1px solid #203f47; border-radius:11px; background:#243f47; color:white; font-size:15px; font-weight:650; white-space:nowrap; cursor:pointer}
+.match-start svg { width:18px;height:18px }
+.match-start:active,.thread-primary:active,.chat-send:active {background:#395b63}
+.browse-heading,.partners-heading {justify-content:space-between;gap:12px;margin:0 0 9px}
+.browse-heading h2 {font-size:16px}.partners-heading h1 {font-size:clamp(24px,3vw,32px);margin:0 0 4px}
+.partners-heading {margin-bottom:18px}
+.browse-heading .talk-link svg {width:15px;height:15px}
+#trackerLink,#backDiscover {flex:none}
+.job-partners {margin:17px 0 20px; padding:14px; border:1px solid #ccdcdf; border-radius:13px; background:#f2f7f7}
+.job-partners h3 {font-size:16px;margin:0 0 10px;color:#203c44}
+.job-intents {display:grid; grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.job-intents button {display:flex;align-items:center;gap:9px; width:100%;padding:11px 10px; border:1px solid #cbdadc; border-radius:9px; background:#fff;color:#203d46;text-align:left;cursor:pointer}
+.job-intents button[aria-pressed=true] {background:#ddebeb;border-color:#739b9e;box-shadow:inset 0 0 0 1px #739b9e}
+.job-intents button svg {width:19px;height:19px;flex:none}
+.job-intents span,.job-matches-head,.peer-copy,.peer-tail {display:grid;gap:3px;min-width:0}
+.job-intents strong {font-size:14px}.job-intents small,.job-people small,.peer-copy small {font-size:12px;color:#526974;line-height:1.45}
+.job-people {border-top:1px solid #d2dfe2;margin-top:12px;padding-top:12px}
+.job-matches-head {margin:0 0 10px;font-size:14px}
+.job-opt-in {margin:10px 0 0;display:flex;align-items:center;gap:5px 12px;flex-wrap:wrap}
+.job-opt-in .talk-link {min-height:36px}.job-opt-in small {font-size:11px}
+.detail-actions .apply-link {color:#365761;background:#f0f5f6;border:1px solid #d4e0e3;box-shadow:none}
+.detail-actions .apply-link:hover {color:#1c404a;background:#e3eeee}
+.partner-row,.job-peer {display:flex;align-items:center;gap:12px;width:100%;padding:14px 15px;text-align:left;color:#182f38;background:#fff;border:1px solid #d6e0e4;border-radius:12px;cursor:pointer}
+.partner-row + .partner-row,.job-peer + .job-peer {margin-top:6px}
+.partner-row:hover,.job-peer:hover {border-color:#9ab4bd;background:#fbfdfd}
+.peer-mark {display:grid;place-items:center;flex:none;width:36px;height:36px;border:1px solid #d3e2e3;border-radius:12px;background:#e9f2f2;color:#3d6972}
+.peer-mark svg {width:18px;height:18px}.peer-copy {flex:1}.peer-copy strong {font-size:15px;line-height:1.4}
+.peer-copy>span {font-size:13px;color:#3e5460;overflow-wrap:anywhere}
+.peer-preview,.peer-copy>small {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.peer-tail {justify-items:end;align-self:stretch;align-content:space-between;color:#59717a;font-size:11px;white-space:nowrap}
+.peer-tail svg {width:14px;height:14px}.unread {padding:2px 6px;min-width:18px;border-radius:12px;background:#246373;color:white;text-align:center;font-size:11px}
+.row-cta {flex:none;font-size:12px;font-weight:650;color:#256171}.older-threads,.saved-questions {margin:9px 0;color:#47616c;font-size:13px}.older-threads summary,.saved-questions summary {cursor:pointer;padding:7px}
+.suggested-partners h2 {font-size:16px;margin:20px 0 10px}
+.partners-empty {padding:21px;border:1px solid #d8e2e5;background:#fbfdfd;border-radius:13px}
+.partners-empty strong {font-size:17px}.partners-empty p {font-size:14px;color:#506571;margin:6px 0;line-height:1.55}
+.chat-dialog {padding:0;color:#1c343d;width:min(510px,calc(100% - 24px));height:min(655px,84dvh);max-height:calc(100dvh - 20px);max-width:100%;border:1px solid #cedde0;border-radius:17px;box-shadow:0 16px 72px #172e3833;overflow:hidden;background:#f5f8f9}
+.chat-dialog[open] {display:flex;flex-direction:column}
+.chat-dialog::backdrop {background:#172b365e}
+.chat-head {padding:15px 18px;justify-content:space-between;background:#fff;border-bottom:1px solid #d8e3e6}
+.chat-head h2 {margin:2px 0 0;font-size:19px}.chat-head small,.chat-origin small,.chat-answer small {color:#59707a;font-size:12px}
+.chat-scroll {flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:14px 18px}
+.chat-origin,.chat-answer {padding:10px 13px;background:#fff;border:1px solid #d9e4e8;border-radius:10px;overflow-wrap:anywhere}
+.chat-origin p,.chat-answer p {margin:4px 0;font-size:14px;white-space:pre-wrap;line-height:1.55}
+.chat-answer {margin-top:8px}.chat-origin a {font-size:12px}
+.chat-event {text-align:center;color:#607681;font-size:12px;margin:12px 0}
+.bubble-row {display:grid;justify-items:start;gap:3px;margin:12px 0}.bubble-row.from-me {justify-items:end}
+.bubble {max-width:86%;padding:9px 12px;border-radius:12px 12px 12px 3px;background:white;border:1px solid #d3dfe3;font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
+.from-me .bubble {background:#254953;border-color:#254953;color:white;border-radius:12px 12px 3px 12px}
+.bubble-row small {font-size:11px;color:#59707a}
+.thread-actions {display:flex;gap:3px 13px;align-items:center;flex-wrap:wrap;padding:7px 16px;background:white;border-top:1px solid #e1e8ea}
+.thread-actions:empty,.chat-feedback:empty {display:none}.thread-actions p {width:100%;line-height:1.45;margin:3px 0;font-size:13px;color:#506773}
+.thread-actions .talk-link {font-size:12px;min-height:35px}.thread-actions small {color:#526873}
+.chat-compose:not([hidden]) {display:flex;align-items:end;gap:8px;padding:6px 14px 12px;background:white}
+.chat-compose[hidden] {display:none}
+.chat-compose textarea {min-width:0;flex:1;min-height:42px;max-height:100px;margin:0;padding:9px 11px;border:1px solid #bbccd2;border-radius:10px;resize:vertical;font:inherit;font-size:16px;line-height:1.4}
+.chat-feedback {margin:0;padding:6px 14px;color:#8e3831;background:#fff;font-size:12px}
+.sr-only {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media (max-width:600px) {
+  .match-entry {display:block;padding:15px 17px;margin-bottom:14px}
+  .match-entry h1 {margin:5px 0}.match-entry p {font-size:13px}
+  .match-entry #joinCommunity {margin-top:12px;min-height:42px;font-size:14px}
+  .job-intents button {gap:6px;padding:9px 7px}.job-intents svg {display:none}.job-intents strong {font-size:13px}
+  .job-intents small {font-size:11px}.job-partners {padding:10px}
+  .job-peer {gap:7px;padding:10px 8px}.job-peer .peer-mark {display:none}
+  .partners-heading p {font-size:13px}.partner-row {padding:11px;gap:9px}
+  .chat-dialog {width:calc(100% - 14px);height:min(720px,91dvh)}.chat-scroll {padding:12px}
+}
+
+.chat-dialog [hidden], .job-partners [hidden] {display:none !important}
+.inbox-topic {margin-top:15px;font-size:12px}
+
+.signal-link {display:flex;align-items:center;gap:9px;padding:10px 7px;color:#385c67;text-decoration:none}
+.signal-link small {white-space:nowrap}.signal-link span {flex:1}.signal-link svg {width:14px;height:14px}

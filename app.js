@@ -399,20 +399,21 @@ function renderMatches() {
     const person = item.person;
     const tags = (item.shared_tags || person.tags || []).map((tag) => `<span>${escapeHtml(tag)}</span>`).join('');
     const meta = [person.role && '意向 ' + person.role, person.city, person.grade].filter(Boolean).join(' · ');
-    const requested = window.PingoTalk.pendingFor(person.id);
+    const contact = window.PingoTalk.contactLabel(person.id, item.direction === 'offer' ? '分享我的经验' : '发起一对一交流');
+    const direction = {mutual:'可以互相交流',offer:'对方想请教你',ask:'你可以向对方请教'}[item.direction] || '经历匹配';
     return `
       <article class="match-card exchange-match" data-id="${person.id}">
-        <div class="match-topline"><span class="match-number">经历推荐 ${index + 1}</span></div>
+        <div class="match-topline"><span class="match-number">${index + 1} · ${direction}</span></div>
         <div class="person-row"><div class="person-avatar tone-${escapeHtml(person.tone)}">${escapeHtml(person.letter)}</div><div><h2>${escapeHtml(person.name)}</h2><p>${escapeHtml(meta)}</p></div></div>
-        <div class="exchange-grid"><div><span>对方做过</span><p>${escapeHtml(item.can_share || '尚未补充')}</p></div>
+        <div class="exchange-grid">${item.can_share ? '<div><span>对方做过</span><p>' + escapeHtml(item.can_share) + '</p></div>' : ''}
         ${item.wants ? '<div><span>对方想请教</span><p>' + escapeHtml(item.wants) + '</p></div>' : ''}</div>
         <p class="match-evidence">${escapeHtml(item.reason)}</p><div class="tag-row">${tags}</div>
-        <button type="button" class="primary-button contact-button" data-id="${person.id}">${requested ? '查看已发邀请' : '问一个具体问题'} <span aria-hidden="true">→</span></button>
+        <button type="button" class="primary-button contact-button" data-id="${person.id}">${contact} <span aria-hidden="true">→</span></button>
       </article>`;
   }).join('');
   matchDeck.querySelectorAll('.contact-button').forEach(button => {
-    const person = matches.find(row => row.person.id === Number(button.dataset.id)).person;
-    button.onclick = () => window.PingoTalk.askPerson(person.id, person.name, person.experience);
+    const match = matches.find(row => row.person.id === Number(button.dataset.id));
+    button.onclick = () => window.PingoTalk.startMatch(match);
   });
   renderMatchCarousel();
 }
@@ -700,7 +701,7 @@ profileForm.addEventListener('submit', async (event) => {
         restore(); profileError.textContent = '账号已有档案，再次确认会用这份介绍更新推荐。'; return;
       }
       me = await api('/api/me/onboard', {method:'POST',body:JSON.stringify(draft)});
-      await window.PingoJobs.navigate('matches');
+      await window.PingoJobs.navigate('matches', true);
     }, restore);
   } catch (error) { profileError.textContent = error.message; }
   finally { submit.disabled = false; }
@@ -763,14 +764,14 @@ exploreTab.addEventListener('click', () => setResultsView('explore'));
 
 document.querySelector('#aboutButton').addEventListener('click', () => {
   openSheet('<img class="brand-dialog-mark" alt="" src="assets/pingo-mascot.webp"><h2 id="sheetTitle">拼个实习怎么玩</h2>' +
-    '<p>想换方向，可以找做过相关项目的人聊一聊。先逛开放话题、读岗位自述，或从提问指南里挑一个想弄清的问题。</p>' +
-    '<p>点开分享者的话题就能写提问。对方可以文字回复，也可以同意约聊。回应会回到“我的交流”。</p>' +
+    '<p>点“匹配搭子”，写一句做过的项目或想请教的问题。推荐卡会告诉你对方做过什么、为什么适合聊。</p>' +
+    '<p>从推荐卡或具体岗位发出邀请。对方同意后，在“我的搭子”一对一聊天，也可以只回复一次。</p>' +
     '<button id="closeBrandInfo" class="primary-button">回去逛逛</button>');
   document.querySelector('#closeBrandInfo').onclick = closeSheet;
 });
 
 document.querySelector('#privacyButton').addEventListener('click', () => {
-  openSheet('<h2 id="sheetTitle">隐私说明</h2><p>公开分享话题由本人主动发布，只展示话题文字。岗位自述经审核匿名展示，具体经历仍可能让熟人识别你。</p><p>邀请和文字回复只有双方可见。同意约聊后交换邮箱。聊后记录仅自己可见。主动分享的问题链接可供持有链接的人阅读。</p>');
+  openSheet('<h2 id="sheetTitle">隐私说明</h2><p>公开分享话题由本人主动发布，只展示话题文字。岗位自述经审核匿名展示，具体经历仍可能让熟人识别你。</p><p>邀请和聊天仅双方可见，站内聊天不公开邮箱。在岗位里主动报名后，会向浏览者展示你的昵称和该意愿，可随时撤回。聊后记录仅自己可见。主动分享的问题链接可供持有链接的人阅读。</p>');
 });
 
 avatarButton.addEventListener('click', () => {

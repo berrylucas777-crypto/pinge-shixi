@@ -18,6 +18,7 @@
   const requestedView = params.get('view');
   const firstView = params.has('job') ? 'discover' :
     (['discover','talks','saved','matches'].includes(requestedView) ? requestedView : 'community');
+  let requestedMatch = false;
   let destination = firstView, pendingAction = null, loaded = false, busy = false;
   let returnFocusId = null, scrollLock = null;
   let pendingExperience = null;
@@ -58,17 +59,14 @@
   }
   function updateNav() {
     document.querySelectorAll('.workspace-nav [data-destination]').forEach(button => {
-      const section = destination === 'matches' ? 'community' : destination === 'saved' ? 'talks' : destination;
+      const section = destination === 'matches' ? 'community' : destination === 'saved' ? 'discover' : destination;
       const active = button.dataset.destination === section;
       button.classList.toggle('is-active', active);
       if (active) button.setAttribute('aria-current','page'); else button.removeAttribute('aria-current');
     });
-    const personalTabs = document.querySelector('#personalTabs');
-    personalTabs.classList.toggle('is-hidden', !['saved', 'talks'].includes(destination));
-    personalTabs.querySelectorAll('button').forEach(button => {
-      if (button.dataset.destination === destination) button.setAttribute('aria-current', 'page');
-      else button.removeAttribute('aria-current');
-    });
+    document.querySelector('#trackerLink').classList.toggle('is-hidden', destination === 'saved');
+    document.querySelector('#backDiscover').classList.toggle('is-hidden', destination !== 'saved');
+    for (const id of ['#manageTopic','#myNextMatch']) document.querySelector(id).classList.toggle('is-hidden', !me?.user);
     const count = personal.filter(j => j.saved || j.stage !== 'none').length;
     document.querySelector('#savedCount').textContent = count;
     document.querySelector('#savedCount').classList.toggle('is-hidden', !count);
@@ -77,6 +75,7 @@
     if (me?.user) avatarButton.textContent = (me.user.name || me.user.email).charAt(0).toUpperCase();
   }
   function render() {
+    const activePurpose = dialog.open ? detail.querySelector('[data-purpose][aria-pressed="true"]')?.dataset.purpose : null;
     const focusId = dialog.open ? document.activeElement?.id : null;
     const detailScroll = dialog.open ? detail.querySelector('.detail-scroll')?.scrollTop : 0;
     const expanded = dialog.open && detail.querySelector('details')?.open;
@@ -85,8 +84,8 @@
     const tracking = destination === 'saved';
     document.querySelector('#jobSources').classList.toggle('is-hidden', tracking);
     view.dataset.mode = destination;
-    document.querySelector('#jobsTitle').textContent = tracking ? '我的机会' : '发现实习';
-    document.querySelector('#jobsSubtitle').textContent = tracking ? '收藏与投递进展' : '字节跳动公开招聘，可按实习、校招和社招筛选。';
+    document.querySelector('#jobsTitle').textContent = tracking ? '收藏与进展' : '发现实习';
+    document.querySelector('#jobsSubtitle').textContent = tracking ? '收藏与投递进展' : '从字节公开岗位出发，匹配能聊项目的人，或找人一起准备。';
     document.querySelector('#trackerFilters').classList.toggle('is-hidden', !tracking);
     document.querySelectorAll('[data-stage]').forEach(button => {
       const key = button.dataset.stage;
@@ -95,7 +94,7 @@
       button.textContent = me?.user ? `${label} ${count}` : label;
       button.setAttribute('aria-pressed', String(stage===key));
     });
-    document.querySelector('#jobResultCount').textContent = tracking ? (me?.user ? rows.length + ' 个我的机会' : '收藏与投递进展') : '共 ' + total.toLocaleString('zh-CN') + ' 个公开岗位';
+    document.querySelector('#jobResultCount').textContent = tracking ? (me?.user ? rows.length + ' 个已记录的岗位' : '收藏与投递进展') : '共 ' + total.toLocaleString('zh-CN') + ' 个公开岗位';
     pager.hidden = tracking || total <= pageSize;
     document.querySelector('#jobPrev').disabled = offset === 0;
     document.querySelector('#jobNext').disabled = nextOffset === null;
@@ -124,6 +123,7 @@
     });
     list.querySelectorAll('[data-save-id]').forEach(button => button.onclick = () => action(button.dataset.saveId, {saved:!state(button.dataset.saveId).saved}));
     renderDetail(externalSelection ? linked : rows.find(j => j.id === selected)); icons();
+    if (activePurpose && dialog.open) detail.querySelector('[data-purpose="' + activePurpose + '"]')?.click();
     if (expanded && detail.querySelector('details')) detail.querySelector('details').open = true;
     if (detailScroll) detail.querySelector('.detail-scroll').scrollTop = detailScroll;
     if (focusId) document.getElementById(focusId)?.focus({preventScroll:true});
@@ -133,12 +133,7 @@
     const paragraphs = j.description.split(/\n\n+/).filter(Boolean);
     const paragraphHtml = rows => rows.map(p=>`<p>${esc(p)}</p>`).join('');
     detail.innerHTML = `<button id="jobDetailClose" class="detail-close">${icon('chevron-left')}返回岗位列表</button><div class="detail-scroll"><div class="detail-topline"><div class="detail-company">${mark(j)}${esc(j.company)}</div><span class="job-tag">${!j.active ? '原站已下架' : j.recent === 0 ? '待官网核对' : '官网公开岗位'}</span></div><h2 id="jobDetailTitle">${esc(j.title)}</h2><div class="detail-facts"><span>${icon('map-pin')}${esc(j.location)}</span><span>${icon('briefcase-business')}${esc(kinds[j.kind] || '其他类型')}</span>${j.remote ? `<span>${icon('laptop')}远程</span>` : ''}</div><section id="jobExperiences" class="job-experiences" aria-label="实际工作经历" data-job-id="${esc(j.id)}"><p class="experience-muted">正在读取工作经历…</p></section><div class="description-heading"><h3>企业 JD</h3><span>来自招聘官网</span></div><div class="job-description">${paragraphHtml(paragraphs.slice(0,5)) || '<p>完整职位要求请查看原站。</p>'}${paragraphs.length>5 ? `<details><summary>展开完整岗位介绍</summary>${paragraphHtml(paragraphs.slice(5))}</details>` : ''}</div><div class="detail-source">来源：${esc(j.company)} 招聘页 · ${date(j.checked_at)} 读取<br />薪资、资格及截止日期以企业原站为准。</div></div><div class="detail-actions">${j.active ? `<a class="apply-link" href="${esc(j.url)}" target="_blank" rel="noopener noreferrer">${j.recent === 0 ? '去官网核对' : '原站申请'}${icon('arrow-up-right')}</a>` : '<span class="job-tag">该岗位已结束招聘</span>'}<button id="detailSave" class="icon-command" aria-label="${s.saved ? '取消收藏' : '收藏岗位'}" title="${s.saved ? '取消收藏' : '收藏岗位'}" aria-pressed="${Boolean(s.saved)}">${icon(s.saved ? 'bookmark-check' : 'bookmark')}</button><button id="detailShare" class="icon-command" aria-label="复制岗位链接" title="复制岗位链接">${icon('share-2')}</button><label class="stage-select"><select id="applicationStage" aria-label="投递进展">${Object.entries(stages).map(([key,label])=>`<option value="${key}" ${s.stage===key?'selected':''}>${label}</option>`).join('')}</select></label></div>`;
-    const ask = document.createElement('button');
-    ask.type = 'button';
-    ask.className = 'ask-about-job';
-    ask.innerHTML = icon('messages-square') + ' 问做过这类工作的人 ' + icon('arrow-up-right');
-    ask.onclick = () => { closeDetail(); window.PingoTalk.fromJob(j); };
-    detail.querySelector('#jobExperiences').before(ask);
+    if (j.source === 'bytedance') window.PingoPartners.jobPanel(detail, j, closeDetail, openDetail);
     detail.classList.add('has-content');
     detail.querySelector('.detail-close').onclick = closeDetail;
     document.querySelector('#detailSave').onclick = () => action(j.id,{saved:!s.saved});
@@ -298,7 +293,7 @@
   async function action(id, patch) {
     if (!me?.user) {
       pendingAction = {id,patch};
-      login(patch.stage !== undefined ? '验证邮箱后保存这个岗位的投递进展。' : '验证邮箱后把这个岗位放进“我的机会”。');
+      login(patch.stage !== undefined ? '验证邮箱后保存这个岗位的投递进展。' : '验证邮箱后把这个岗位放进“收藏与进展”。');
       return;
     }
     if (busy) return;
@@ -306,7 +301,7 @@
     try {
       await api(`/api/jobs/${encodeURIComponent(id)}/action`, {method:'PATCH',body:JSON.stringify(patch)});
       await loadPersonal(); render();
-      showToast(patch.stage !== undefined ? '投递进展已更新' : patch.saved ? '已收藏到我的机会' : '已取消收藏');
+      showToast(patch.stage !== undefined ? '投递进展已更新' : patch.saved ? '岗位已收藏' : '已取消收藏');
     } catch (error) { showToast(error.message); render(); }
     finally { busy=false; }
   }
@@ -353,12 +348,15 @@
   }
   document.querySelector('#jobPrev').onclick=()=>changePage(Math.max(0, offset-pageSize));
   document.querySelector('#jobNext').onclick=()=>changePage(nextOffset);
-  async function navigate(next) {
+  async function navigate(next, runMatch = false) {
+    if (next !== 'matches') requestedMatch = false;
+    else if (runMatch) requestedMatch = true;
     if (next !== destination) {
       clearTimeout(searchTimer); ++generation; offset=0; loaded=false; linked=null;
       const url = new URL(location.href);
       url.searchParams.delete('job');
       url.searchParams.delete('ask');
+      url.searchParams.delete('people');
       if (next === 'community') url.searchParams.delete('view');
       else url.searchParams.set('view', next);
       history.replaceState(null, '', url);
@@ -386,7 +384,13 @@
       } else {
         showResults();
         setResultsView('matches');
-        try { await loadMatches(); } catch (error) { showToast(error.message); }
+        try {
+          await loadMatches();
+          if (destination === 'matches' && requestedMatch) {
+            requestedMatch = false;
+            if (!matches.length && pool.count >= 2 && !me.pool_pass?.paused) await confirmEarlyMatch();
+          }
+        } catch (error) { showToast(error.message); }
       }
       return;
     }
@@ -400,6 +404,8 @@
         if (destination !== next) return;
         linked=item; selected=item.id; returnFocusId=item.id;
         render(); openDetail();
+        const intent = params.get('people');
+        if (['prepare','consult'].includes(intent)) detail.querySelector('[data-purpose="' + intent + '"]')?.click();
       } catch (error) { showToast(error.message); }
     }
   }
@@ -421,7 +427,8 @@
     if (b.dataset.destination === 'community') window.PingoTalk.clearSearch();
     navigate(b.dataset.destination);
   }));
-  document.querySelector('#jobLogin').onclick = () => login('验证邮箱后读取已有的交流、收藏和投递记录。');
+  document.querySelector('#jobLogin').onclick = () => login('验证邮箱后查看你的搭子邀请和私聊。');
+  document.querySelector('#myNextMatch').onclick = () => window.PingoTalk.recommendations();
   document.querySelector('#joinCommunity').onclick = () => window.PingoTalk.recommendations();
   document.querySelector('#bottomCommunity').onclick = () => {
     window.PingoTalk.clearSearch();

@@ -18,8 +18,10 @@ UPLOAD = [
     "jobs.js",
     "assets/exchange.css",
     "assets/exchange.js",
+    "assets/partners.js",
     "server/intent.py",
     "server/exchanges.py",
+    "server/partners.py",
     "jobs.css",
     "assets/lucide.min.js",
     "assets/lucide-LICENSE.txt",
@@ -200,6 +202,9 @@ def main():
         "base = 'https://shixi.seu-link.fit'\n"
         "assert 'id=\"findPeopleForm\"' in home and 'id=\"talksView\"' in home, 'exchange UI missing'\n"
         "assert 'id=\"browseFilters\"' in home and 'id=\"guidesSection\"' in home, 'browse-first UI missing'\n"
+        "assert 'id=\"joinCommunity\"' in home and 'id=\"chatDialog\"' in home, 'match or chat entry missing'\n"
+        "assert status(base + '/assets/partners.js') == 200, 'partner UI asset missing'\n"
+        "assert status(base + '/api/talk/activity') == 401, 'private activity endpoint missing or unprotected'\n"
         "assert status(base + '/api/talk/reading') == 200, 'public reading feed unavailable'\n"
         "assert status(base + '/api/talk/topics') == 200, 'public topics unavailable'\n"
         "assert status(base + '/api/talk/mine') == 401, 'exchange inbox not protected'\n"

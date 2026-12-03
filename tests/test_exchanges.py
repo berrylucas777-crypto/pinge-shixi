@@ -54,7 +54,7 @@ def test_consent_inbox_delivery_retries_decisions_and_private_notes(tmp_path, mo
         hid = login_verified(host, "mentor@example.com")["user"]["id"]
         login_verified(stranger, "third@example.com")
         assert sender.get("/api/talk/topics").json()["topics"] == []
-        payload = {"recipient_id":hid, "question":"增长产品的需求怎么排期？"}
+        payload = {"recipient_id":hid, "question":"增长产品的需求怎么排期？", "allow_email":True}
         assert sender.post("/api/talk/invites", json=payload).status_code == 403
         host.put("/api/talk/topic", json={"publish":True,"topic":"做过增长产品需求排期"})
         assert sender.get("/api/talk/topics?q=需求").json()["topics"] == [{"user_id":hid,"topic":"做过增长产品需求排期"}]
