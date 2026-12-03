@@ -86,7 +86,7 @@ ALLOW_SIMULATED_PAYMENT=false
 
 首页展示与登录用户共用的内容列表，也可按问题找人。三个主入口是“找搭子”“发现实习”和“我的”。“我的”收纳交流记录和收藏的机会。沿用原有 Logo、吉祥物、冷灰与浅蓝色，导航和操作栏采用半透明材质。发现页在桌面与手机均为双列岗位卡片，随页面统一滚动；点击卡片打开详情，桌面弹窗、手机全屏，关闭后恢复浏览位置与键盘焦点。“我的机会”在桌面保留列表与详情联动，手机使用全屏详情与底部导航。
 
-- 无需登录即可搜索公司、岗位和城市，筛选方向、地区及远程。
+- 无需登录即可搜索字节岗位、业务和城市，按招聘类型、方向、地区及远程筛选。历史收藏和投递记录仍保留。
 - 收藏时按需登录，成功后恢复收藏动作；不强制填写搭子档案。收藏和投递阶段写入 SQLite，账号之间隔离。
 - 点击原站链接只打开招聘页；“已投递 / 面试中 / 已获 Offer / 已结束”由用户手动更新。
 - 岗位详情展示同公司、同方向的实际工作经历，与企业 JD 分开。没有内容时明确显示缺失，不按标签匹配陌生人来冒充过来人。
@@ -95,33 +95,23 @@ ALLOW_SIMULATED_PAYMENT=false
 
 工作经历投稿只需登录，不强制填写搭子档案。岗位名称预填可改，填写经历年份、一段文字并确认本人经历与隐私边界。内容进入待审队列；`/imports` 的“工作经历审核”由 `DATA_ADMIN_EMAILS`（未配置时沿用 `PAYMENT_ADMIN_EMAILS`）管理，可公开、下架、处理举报。审核只判断内容是否适合公开，不代表任职核验；公开记录不返回姓名、邮箱或用户 ID。作者可撤回，删除账户会级联删除投稿。默认每人每天最多提交 5 条，每小时最多举报 10 次。经历按公司与方向聚合，以免旧 JD 下架后内容丢失；不声称同一团队或当前岗位得到验证。
 
-国内同步依赖独立的浏览器采集进程，先安装（Web 服务本身不需要浏览器）：
+### 字节跳动公开岗位同步
+
+“从字节公开岗位聊起”和“发现实习”只展示字节跳动招聘官网公开的岗位。覆盖[校园招聘](https://jobs.bytedance.com/campus/position)、[社会招聘](https://jobs.bytedance.com/experienced/position)和[全球招聘](https://joinbytedance.com/search)。包括官网明确标为自招的实习、应届校招和社招。第三方派遣、劳务顾问以及未明确用工类型的职位不会列为字节自招。员工内部流动、内推专属链接和各子品牌的独立招聘站不在范围内。
+
+在项目目录安装独立采集进程的依赖，然后首次同步。Web 进程本身无需浏览器。Linux 首次安装 Chromium 系统库可能需要管理员协助。
 
 ```bash
 .venv/bin/pip install -r requirements-jobs.txt
-.venv/bin/python -m playwright install chromium
-# Linux 服务器缺系统库时使用：python -m playwright install --with-deps chromium
-```
-
-同步一次企业公开岗位（国内每个来源默认最多 5 页）：
-
-```bash
+.venv/bin/python -m playwright install --with-deps chromium
 .venv/bin/python -m server.sync_jobs
 ```
 
-需要定时同步时单独运行（此版本没有自动安装服务器定时任务）：
+macOS 可改用 `playwright install chromium`，或通过 `JOB_BROWSER_EXECUTABLE` 指定已安装的 Chrome。默认依次读到三个入口的最后一页，也可以用 `--source campus`、`--source experienced` 或 `--source global` 单独更新。使用 `--max-pages 1` 可做冒烟测试。另起一个进程执行 `.venv/bin/python -m server.sync_jobs --interval 21600` 即可每六小时刷新。无需给它提供账号、员工 Cookie 或业务 API 密钥。
 
-```bash
-.venv/bin/python -m server.sync_jobs --interval 21600
-```
+采集仅打开公开招聘页、遵守 robots 规则并使用原站分页。按官方职位 ID 跨入口去重，保留各入口的独立成员关系。仅在读完末页、数量稳定且唯一 ID 数与原站一致时，才撤下该入口消失的岗位。限页、数量变化或网络失败只补入本次确认的记录。遇到拒绝访问或人工验证时停止，保留已有数据。长期未核对的记录从公开列表暂隐，个人收藏与投递记录不删除。
 
-已接入：小米实习生官网、字节跳动校园招聘官网，以及 Greenhouse 公开接口的 Figma、Cloudflare、Stripe、Databricks。国内适配器正常打开公开页面、翻页并读取页面收到的职位 JSON，不登录、不复用 Cookie、不生成签名、不绕过验证码。仅保留明确标注为实习的岗位，同时保存职责、要求、城市、来源时间和原站地址。公开页面可访问不代表获得企业合作或再分发授权，扩大规模前应确认来源条款与授权。
-
-仅同步国内：`.venv/bin/python -m server.sync_jobs --source xiaomi --source bytedance`。`--max-pages` 可设 1–100，默认 5，页面间隔 1.5 秒。本机可用环境变量 `JOB_BROWSER_EXECUTABLE` 指定已安装 Chrome 的绝对路径，否则使用 Playwright Chromium。不要将本机 Chrome 路径直接搬到 Linux 服务器。
-
-岗位以来源和 ID 去重。只有成功读取完整列表才将缺失岗位标记下架；限量同步只更新读到的记录，来源面板标注“部分列表”。失败或响应结构异常不会清空岗位。不承诺全量或实时有效，以原站为准；较旧记录仍可见读取时间。浏览器超时 45–60 秒，HTTP 超时 25 秒，重复同步间隔至少一小时。地区优先使用官网国家与城市，缺失时做文本归类。
-
-`jobs.js` / `jobs.css` 是岗位界面；`server/jobs.py` 提供公开岗位与私有进展接口；`server/sync_jobs.py` 独立执行同步，`server/job_sources.py` 是国内官网适配器。API 返回最多 1000 条活动岗位，增长到该规模前需补服务端分页。数据库与用户数据不提交 Git；其他开发环境需先同步一次。部署文件清单已更新，但本次仅在本地运行。
+发现页由服务端搜索、筛选及分页，每页 24 条。来源面板给出各入口的读取时间、实际读取数和官网当时报告的总数。岗位随时变化，最终状态和申请要求以官网为准。新部署可直接载入随版本提供的公开岗位索引，包含标题、城市、招聘类型和官网 ID。索引不含职位正文或用户数据，距核对超过七天会自动跳过。七天内有有效同步的环境会继续使用本机记录。运行一次官网同步即可补齐 JD 并更新在招状态。设置 `BUNDLED_JOBS=false` 可以关闭首次导入。可用 `--write-index server/bytedance-index.json.gz` 在完成三个入口的同步后生成下一版索引。
 
 图标使用本地固定版本 Lucide 0.468.0，许可位于 `assets/lucide-LICENSE.txt`。测试：`.venv/bin/python -m pytest -q`。
 

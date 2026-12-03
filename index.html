@@ -16,9 +16,9 @@
     <meta name="twitter:description" content="聊聊实习日常和换方向的下一步。" /><meta name="twitter:image" content="https://shixi.seu-link.fit/assets/pingo-mascot.webp" />
     <title>拼个实习 · 问问做过的人</title>
     <link rel="icon" href="assets/pingo-mascot.webp" />
-    <link rel="stylesheet" href="styles.css?v=20261202.4" />
-    <link rel="stylesheet" href="jobs.css?v=20261202.4" />
-    <link rel="stylesheet" href="assets/exchange.css?v=20261202.4" />
+    <link rel="stylesheet" href="styles.css?v=20261203.1" />
+    <link rel="stylesheet" href="jobs.css?v=20261203.1" />
+    <link rel="stylesheet" href="assets/exchange.css?v=20261203.1" />
   </head>
   <body>
     <div class="site-shell">
@@ -42,11 +42,12 @@
         <nav id="personalTabs" class="personal-tabs is-hidden" aria-label="我的记录"><button type="button" data-destination="talks">我的交流</button><button type="button" data-destination="saved">我的机会 <span id="savedCount" class="is-hidden"></span></button><button type="button" class="account-link" id="jobLogin">登录已有账号</button></nav>
         <section id="jobsView" class="jobs-workspace is-hidden" data-mode="discover" aria-labelledby="jobsTitle">
           <div class="jobs-intro">
-            <div><h1 id="jobsTitle">发现实习</h1><p id="jobsSubtitle">看招聘要求，也看做过的人怎么说。</p></div>
+            <div><h1 id="jobsTitle">发现实习</h1><p id="jobsSubtitle">字节跳动公开招聘，可按实习、校招和社招筛选。</p></div>
             <div class="brand-companion"><img src="assets/pingo-mascot.webp" width="40" height="40" alt="拼个实习吉祥物" /></div>
           </div>
           <div class="jobs-toolbar">
-            <label class="job-search"><i data-lucide="search"></i><input id="jobSearch" type="search" placeholder="搜索岗位、公司或城市" aria-label="搜索岗位、公司或城市" autocomplete="off" /><span id="searchShortcut" aria-hidden="true">⌕</span></label>
+            <label class="job-search"><i data-lucide="search"></i><input id="jobSearch" type="search" maxlength="160" placeholder="搜索岗位、业务或城市" aria-label="搜索岗位、业务或城市" autocomplete="off" /><span id="searchShortcut" aria-hidden="true">⌕</span></label>
+            <label class="job-select"><i data-lucide="briefcase-business"></i><select id="jobKind" aria-label="招聘类型"><option value="">全部类型</option><option value="intern">实习</option><option value="campus">应届校招</option><option value="experienced">社招</option><option value="other">其他类型</option></select></label>
             <label class="job-select"><i data-lucide="map-pin"></i><select id="jobLocation" aria-label="地区"><option value="">全部地区</option><option value="china">中国大陆</option><option value="asia">亚洲其他地区</option><option value="europe">欧洲</option><option value="americas">美洲</option><option value="other">其他地区</option></select></label>
             <label class="remote-toggle"><input id="remoteOnly" type="checkbox" role="switch" /><span class="toggle-track"></span>仅远程</label>
           </div>
@@ -61,13 +62,14 @@
           </div>
           <div class="jobs-layout">
             <section class="jobs-list-pane" aria-label="岗位列表">
-              <div class="jobs-list-heading"><span id="jobResultCount" role="status" aria-live="polite">正在加载…</span><label><select id="jobSort" aria-label="排序"><option value="domestic">国内优先</option><option value="recent">最近发布</option><option value="company">公司名称</option></select></label></div>
-              <div id="jobList" class="job-list" aria-busy="true"><div class="jobs-empty">正在读取企业公开岗位…</div></div>
+              <div class="jobs-list-heading"><span id="jobResultCount" tabindex="-1" role="status" aria-live="polite">正在加载…</span><label><select id="jobSort" aria-label="排序"><option value="domestic">国内优先</option><option value="recent">最近发布</option></select></label></div>
+              <div id="jobList" class="job-list" aria-busy="true"><div class="jobs-empty">正在读取字节跳动公开岗位…</div></div>
+              <nav id="jobPager" class="job-pager" aria-label="岗位翻页" hidden><button type="button" id="jobPrev">上一页</button><span id="jobRange"></span><button type="button" id="jobNext">下一页</button></nav>
             </section>
             <section id="jobDetail" class="job-detail" aria-label="岗位详情"><div class="detail-placeholder"><i data-lucide="briefcase-business"></i><h2>新的机会，正在路上</h2><p>岗位同步后会显示在这里。</p></div></section>
           </div>
           <dialog id="jobDialog" class="job-dialog" aria-labelledby="jobDetailTitle"></dialog>
-          <div class="jobs-endnote"><span>岗位来自企业公开招聘页 · 申请以原站为准</span><button type="button" id="bottomCommunity">去找愿意分享的人<i data-lucide="arrow-up-right"></i></button></div>
+          <div class="jobs-endnote"><span>岗位来自字节跳动招聘官网 · 申请以原站为准</span><button type="button" id="bottomCommunity">去找愿意分享的人<i data-lucide="arrow-up-right"></i></button></div>
         </section>
         <section id="communityGuest" class="talk-workspace" aria-labelledby="communityGuestTitle">
           <div id="sharedQuestion"></div>
@@ -118,7 +120,7 @@
           <div id="questionTools"></div>
           </div>
           <section id="jobSpotlight" class="feed-section is-hidden" aria-labelledby="spotlightTitle">
-            <div class="feed-heading"><h2 id="spotlightTitle">从公开岗位聊起</h2><a class="talk-link" href="/?view=discover">全部岗位 <i data-lucide="chevron-right"></i></a></div>
+            <div class="feed-heading"><h2 id="spotlightTitle">从字节公开岗位聊起</h2><a class="talk-link" href="/?view=discover">全部岗位 <i data-lucide="chevron-right"></i></a></div>
             <div id="spotlightJobs"></div>
           </section>
           </div>
@@ -309,8 +311,8 @@
 
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <script src="assets/lucide.min.js"></script>
-    <script src="app.js?v=20261202.4"></script>
-    <script src="assets/exchange.js?v=20261202.4"></script>
-    <script src="jobs.js?v=20261202.4"></script>
+    <script src="app.js?v=20261203.1"></script>
+    <script src="assets/exchange.js?v=20261203.1"></script>
+    <script src="jobs.js?v=20261203.1"></script>
   </body>
 </html>

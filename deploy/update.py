@@ -27,6 +27,8 @@ UPLOAD = [
     "server/job_experiences.py",
     "server/sync_jobs.py",
     "server/job_sources.py",
+    "server/job_catalog.py",
+    "server/bytedance-index.json.gz",
     "requirements-jobs.txt",
     "review.html",
     "review.js",

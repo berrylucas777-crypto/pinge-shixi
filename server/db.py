@@ -174,6 +174,12 @@ CREATE TABLE IF NOT EXISTS jobs (
   checked_at TEXT NOT NULL,
   active INTEGER NOT NULL DEFAULT 1
 );
+CREATE TABLE IF NOT EXISTS job_portal_listings (
+  portal TEXT NOT NULL,
+  job_id TEXT NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+  PRIMARY KEY(portal,job_id)
+);
+CREATE INDEX IF NOT EXISTS idx_portal_job ON job_portal_listings(job_id);
 CREATE TABLE IF NOT EXISTS talk_topics (
   user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   topic TEXT NOT NULL,
@@ -256,7 +262,9 @@ CREATE TABLE IF NOT EXISTS job_experience_reports (
 
 MIGRATIONS = {
     "job_experience_reports": {"resolved": "INTEGER NOT NULL DEFAULT 0"},
-    "job_sync_runs": {"complete": "INTEGER NOT NULL DEFAULT 1"},
+    "jobs": {"kind": "TEXT NOT NULL DEFAULT 'intern'", "region": "TEXT NOT NULL DEFAULT 'other'"},
+    "job_sync_runs": {"complete": "INTEGER NOT NULL DEFAULT 1", "reported_total": "INTEGER",
+                      "pages": "INTEGER NOT NULL DEFAULT 0", "listed_count": "INTEGER NOT NULL DEFAULT 0"},
     "users": {
         "ask_scope": "TEXT NOT NULL DEFAULT 'matches'",
         "major": "TEXT NOT NULL DEFAULT ''",
@@ -310,8 +318,15 @@ def _add_missing_columns(conn: sqlite3.Connection) -> None:
 
 def init_db() -> None:
     with connect() as conn:
+        legacy_jobs = not conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='job_portal_listings'").fetchone()
         conn.executescript(SCHEMA)
         _add_missing_columns(conn)
+        if legacy_jobs:
+            # Older releases only imported internships from the campus portal.
+            conn.execute("INSERT OR IGNORE INTO job_portal_listings SELECT 'campus',id FROM jobs WHERE source='bytedance' AND active=1")
+            conn.execute("UPDATE jobs SET region='china' WHERE location LIKE '中国大陆%'")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_jobs_public ON jobs(source,active,region,kind,updated_at,id)")
         conn.execute("""INSERT OR IGNORE INTO exchanges
             (legacy_id,sender_id,recipient_id,question,status,mail_state,created_at,updated_at)
             SELECT id,from_user_id,to_user_id,body,'historical',

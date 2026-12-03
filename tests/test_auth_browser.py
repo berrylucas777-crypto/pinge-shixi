@@ -9,8 +9,7 @@ import time
 import pytest
 
 from test_api import make_client
-from test_jobs import job
-from server.sync_jobs import store_board
+from test_jobs import job, put
 
 pytestmark = pytest.mark.skipif(os.getenv("RUN_BROWSER_TESTS") != "1", reason="Opt-in browser verification")
 
@@ -23,7 +22,7 @@ def browser_app(tmp_path, monkeypatch):
     _, db = make_client(tmp_path, monkeypatch)
     main = importlib.import_module("server.main")
     db.init_db()
-    store_board("figma", {"jobs": [job(1), job(2, title="Data Engineering Intern")]}, "2026-12-02")
+    put([job(1), job(2, title="Data Engineering Intern")])
     sock = socket.socket()
     sock.bind(("127.0.0.1", 0))
     port = sock.getsockname()[1]
@@ -238,7 +237,7 @@ def test_two_people_from_job_to_answer_and_private_next_step(browser_app):
     verify_dialog(host, "host@example.com")
     expect(host.locator("#infoSheet")).not_to_be_visible()
 
-    seeker.goto(url + "/?job=figma%3A1")
+    seeker.goto(url + "/?job=bytedance%3A1")
     expect(seeker.locator("#jobDialog")).to_be_visible()
     seeker.locator(".ask-about-job").click()
     expect(seeker.locator("#questionJob")).to_contain_text("Software")
@@ -355,7 +354,7 @@ def test_guest_writes_experience_then_reads_and_reports_published_note(browser_a
     browser, url, db, expect = browser_app
     writer = browser.new_page(viewport={"width": 390, "height": 844})
     reader = browser.new_page()
-    writer.goto(url + "/?job=figma%3A1")
+    writer.goto(url + "/?job=bytedance%3A1")
     writer.locator(".experience-editor summary").click()
     expect(writer.locator("#loginDialog")).not_to_be_visible()
     story = "每周和导师一起梳理需求反馈，把三个访谈的问题整理成评审文档，然后向研发解释优先级。"
@@ -389,3 +388,32 @@ def test_guest_writes_experience_then_reads_and_reports_published_note(browser_a
     expect(reader.locator("#toast")).to_contain_text("举报已提交")
     with db.connect() as conn:
         assert conn.execute("SELECT reason FROM job_experience_reports").fetchone()[0] == "疑似虚假经历"
+
+
+def test_public_catalog_paging_filter_and_shared_job_outside_first_page(browser_app):
+    browser, url, _, expect = browser_app
+    put([job(i, title='测试职位 ' + str(i)) for i in range(1, 58)])
+    put([job(900, title='独有的社招工程师',recruit='正式')], 'experienced')
+    page=browser.new_page(viewport={'width':390,'height':844})
+    page.goto(url+'/?view=discover')
+    expect(page.locator('.job-card')).to_have_count(24)
+    expect(page.locator('#jobResultCount')).to_contain_text('58')
+    page.locator('#jobNext').click()
+    expect(page.locator('#jobRange')).to_have_text('25–48')
+    page.locator('#jobKind').select_option('experienced')
+    expect(page.locator('.job-card')).to_have_count(1)
+    page.locator('.job-open').click()
+    expect(page.locator('.detail-facts')).to_contain_text('社招')
+    expect(page.locator('#loginDialog')).not_to_be_visible()
+    page.locator('#jobDetailClose').click()
+    page.locator('#jobKind').select_option('')
+    page.locator('#jobSearch').fill('独有的')
+    expect(page.locator('#jobResultCount')).to_have_text('共 1 个公开岗位')
+    page.goto(url+'/?job=bytedance%3A900')
+    expect(page.locator('#jobDialog')).to_be_visible()
+    expect(page.locator('#jobDetailTitle')).to_have_text('独有的社招工程师')
+    expect(page.locator('#jobDialog a.apply-link')).to_have_attribute('href','https://jobs.bytedance.com/experienced/position/900/detail')
+    page.locator('#jobDetailClose').click()
+    expect(page.locator('.job-card')).to_have_count(24)
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    page.close()

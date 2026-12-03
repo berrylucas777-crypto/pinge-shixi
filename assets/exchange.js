@@ -118,7 +118,7 @@
       '</span></span>' + icon('chevron-down') + '</summary><div class="note-body"><p>' + esc(n.body) +
       '</p><small>匿名本人自述 · 任职未经核验</small><button class="talk-link" data-report-note="' + n.id + '">举报这条经历</button></div></details>').join('');
     $('#spotlightJobs').innerHTML = jobs.map(j => '<a class="spotlight-job" href="/?job=' + encodeURIComponent(j.id) + '"><span><small>' +
-      esc(j.company) + ' · ' + esc(j.category) + '</small><strong>' + esc(j.title) + '</strong></span>' + icon('chevron-right') + '</a>').join('');
+      esc(j.company) + ' · ' + esc(({intern:'实习',campus:'应届校招',experienced:'社招'})[j.kind] || '其他') + ' · ' + esc(j.category) + '</small><strong>' + esc(j.title) + '</strong></span>' + icon('chevron-right') + '</a>').join('');
     icons(); drawFeed();
   }
 

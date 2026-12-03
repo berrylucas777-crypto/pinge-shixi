@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 def make_client(tmp_path, monkeypatch):
     monkeypatch.setenv("APP_URL", "http://testserver")
     monkeypatch.setenv("SMTP_PASSWORD", "")
+    monkeypatch.setenv("BUNDLED_JOBS", "false")
     monkeypatch.setenv("MATCH_HOUR", "21")
     monkeypatch.setenv("MATCH_POOL_MIN", "2")
     monkeypatch.setenv("JEV_API_KEY", "")

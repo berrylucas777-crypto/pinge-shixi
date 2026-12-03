@@ -1,21 +1,16 @@
-"""Refresh allowlisted public careers sources, separately from web requests."""
+"""Refresh ByteDance's public campus, experienced and global listings."""
 import argparse
 import html
 import json
 import re
 import time
+from contextlib import nullcontext
 from datetime import datetime, timezone
+from pathlib import Path
 from html.parser import HTMLParser
-from urllib.parse import urlparse
-from urllib.request import Request, urlopen
 
 from .db import connect, init_db
-from .job_sources import DOMESTIC, fetch_domestic
-
-# Explicit company boards keep collection bounded and avoid arbitrary URL fetches.
-SOURCES = {'figma': 'Figma', 'cloudflare': 'Cloudflare', 'stripe': 'Stripe', 'databricks': 'Databricks'}
-SOURCES.update({key: value[0] for key, value in DOMESTIC.items()})
-INTERN = re.compile(r'\bintern(?:ship)?\b|\bco[ -]?op\b|实习', re.I)
+from .job_sources import PORTALS, direct_hire, fetch_portal
 
 
 class PlainText(HTMLParser):
@@ -54,90 +49,125 @@ def category(title):
     return '其他方向'
 
 
-def domestic_item(source, item):
-    recruit = item.get('recruit_type') or {}
-    if not INTERN.search(recruit.get('name', '') + ' ' + recruit.get('en_name', '')):
-        return None
-    cities = item.get('city_list') or [item.get('city_info') or {}]
-    addresses = (item.get('job_post_info') or {}).get('address_list') or []
-    countries = {a.get('country', {}).get('name', '') for a in addresses if a.get('country')}
-    location = '、'.join(dict.fromkeys(c.get('name', '') for c in cities if c.get('name')))
-    if countries == {'中国大陆'}:
-        location = '中国大陆 · ' + location
-    timestamp = item.get('publish_time')
-    updated = datetime.fromtimestamp(timestamp / 1000, timezone.utc).isoformat() if timestamp else None
-    return {'id': str(item['id']), 'title': item['title'], 'internship': True,
-            'location': {'name': location}, 'absolute_url': DOMESTIC[source][1].split('?')[0] + '/' + str(item['id']) + '/detail',
-            'content': '\n\n'.join([item.get('description') or '', '任职要求', item.get('requirement') or '以原站为准']),
-            'updated_at': updated}
+REGIONS = {
+    'asia': '新加坡 日本 印度 韩国 马来西亚 印度尼西亚 印度尼西亚共和国 泰国 菲律宾 越南 巴基斯坦 孟加拉国 柬埔寨 以色列 沙特阿拉伯 阿联酋 阿拉伯联合酋长国 土耳其 中国香港 中国澳门 中国台湾 香港 台湾 澳门',
+    'europe': '英国 爱尔兰 德国 法国 西班牙 意大利 荷兰 瑞典 挪威 芬兰 丹麦 瑞士 波兰 比利时 卢森堡 葡萄牙 罗马尼亚 奥地利 希腊 捷克 匈牙利',
+    'americas': '美国 美利坚合众国 加拿大 墨西哥 巴西 阿根廷 哥伦比亚 智利 秘鲁',
+}
+COUNTRY_REGION = {country: region for region, values in REGIONS.items() for country in values.split()}
 
 
-def normalize(source, item, now):
-    title = item.get('title', '')
-    url = item.get('absolute_url', '')
-    parsed = urlparse(url)
-    if not (INTERN.search(title) or (source in DOMESTIC and item.get('internship'))) or parsed.scheme != 'https' or not parsed.hostname or parsed.username:
-        return None
-    location = item.get('location', {}).get('name', '') or '地点待确认'
-    return (f'{source}:{item["id"]}', source, SOURCES[source], title, location, category(title),
-            int(bool(re.search(r'remote|远程', location, re.I))), url, clean_text(item.get('content', '')),
-            item.get('updated_at') or now, now)
+def normalize_job(portal, item):
+    raw_id, title = item['id'], item['title']
+    if not re.fullmatch(r'[0-9]+', raw_id) or not title.strip():
+        raise ValueError('岗位 ID 或标题为空')
+    recruit = item['recruit']
+    if re.search(r'实习|intern\b|internship', recruit, re.I):
+        kind = 'intern'
+    elif portal == 'campus' or re.search(r'校招|应届|毕业生|new grad|graduate\b|university grad', recruit + ' ' + title, re.I):
+        kind = 'campus'
+    elif portal == 'experienced' or recruit in ('正式', 'Regular', 'Regular Employee'):
+        kind = 'experienced'
+    else:
+        kind = 'other'
+    countries, cities = item['countries'], item['cities']
+    region = 'china' if '中国大陆' in countries else next((COUNTRY_REGION[c] for c in countries if c in COUNTRY_REGION), 'other')
+    location = ' · '.join(filter(None, ['、'.join(countries), '、'.join(cities)])) or '地点待确认'
+    url = PORTALS[portal][1] + '/' + raw_id + ('' if portal == 'global' else '/detail')
+    stamp = item.get('publish_time')
+    updated = datetime.fromtimestamp(stamp / 1000, timezone.utc).isoformat() if stamp else ''
+    content = clean_text(item['description']) + ('\n\n任职要求\n\n' + clean_text(item['requirement']) if item['requirement'] else '')
+    cat = category(title)
+    if cat == '其他方向':
+        cat = category(item.get('official_category',''))
+    return ('bytedance:' + raw_id, title, location, cat, int(bool(re.search(r'remote|远程', location, re.I))),
+            url, content, updated, kind, region)
 
 
-def store_board(source, payload, now, complete=True):
-    if not isinstance(payload, dict) or not isinstance(payload.get('jobs'), list):
-        raise ValueError('Invalid job board response')
-    rows = list({row[0]: row for item in payload['jobs'] if (row := normalize(source, item, now))}.values())
-    with connect() as conn:
-        if complete:
-            conn.execute('UPDATE jobs SET active=0 WHERE source=?', (source,))
-        conn.executemany('''INSERT INTO jobs(id,source,company,title,location,category,remote,url,description,updated_at,checked_at)
-            VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET
-            title=excluded.title, location=excluded.location, category=excluded.category, remote=excluded.remote,
-            url=excluded.url, description=excluded.description, updated_at=excluded.updated_at, checked_at=excluded.checked_at, active=1''', rows)
-        conn.execute('INSERT OR REPLACE INTO job_sync_runs(source,checked_at,count,error,complete) VALUES(?,?,?,?,?)', (source, now, len(rows), '', int(complete)))
-    return len(rows)
+def store_snapshot(portal, snap, checked, connection=None):
+    """A partial crawl can add listings, but only a complete portal can retire its own IDs."""
+    if portal not in PORTALS:
+        raise ValueError('Unknown careers portal')
+    seen = len(snap.rows) + snap.omitted
+    rows = [normalize_job(portal, r) for r in snap.rows.values() if direct_hire(r)]
+    non_direct = ['bytedance:' + raw_id for raw_id, item in snap.rows.items() if not direct_hire(item)]
+    if snap.complete and (not seen or seen != snap.total or not snap.pages):
+        raise ValueError('无法确认本轮覆盖范围')
+    with (connect() if connection is None else nullcontext(connection)) as conn:
+        # The API serves a whole old or new portal result throughout this transaction.
+        if snap.complete:
+            conn.execute('DELETE FROM job_portal_listings WHERE portal=?', (portal,))
+        elif non_direct:
+            conn.executemany('DELETE FROM job_portal_listings WHERE portal=? AND job_id=?',
+                             [(portal, raw_id) for raw_id in non_direct])
+        rank = list(PORTALS).index(portal)
+        conn.executemany("""INSERT INTO jobs(id,title,location,category,remote,url,description,updated_at,kind,region,
+                checked_at,source,company,active) VALUES(?,?,?,?,?,?,?,?,?,?,?,'bytedance','字节跳动',1)
+            ON CONFLICT(id) DO UPDATE SET title=excluded.title,location=excluded.location,category=excluded.category,
+                remote=excluded.remote,url=excluded.url,description=excluded.description,
+                updated_at=COALESCE(NULLIF(excluded.updated_at,''),jobs.updated_at),kind=excluded.kind,region=excluded.region,
+                checked_at=excluded.checked_at,active=1
+                WHERE NOT EXISTS (SELECT 1 FROM job_portal_listings p WHERE p.job_id=excluded.id AND
+                    (CASE p.portal WHEN 'campus' THEN 0 WHEN 'experienced' THEN 1 ELSE 2 END) < ?)""",
+                [r + (checked, rank) for r in rows])
+        if rank:
+            # Keep the Chinese listing when two portals advertise the same position.
+            conn.executemany('UPDATE jobs SET active=1, checked_at=max(checked_at,?) WHERE id=?',
+                             [(checked, r[0]) for r in rows])
+        conn.executemany('INSERT OR IGNORE INTO job_portal_listings(portal,job_id) VALUES(?,?)',
+                         [(portal, r[0]) for r in rows])
+        if snap.complete or non_direct:
+            conn.execute("""UPDATE jobs SET active=0 WHERE source='bytedance' AND active=1
+                AND NOT EXISTS(SELECT 1 FROM job_portal_listings p WHERE p.job_id=jobs.id)""")
+        # An ID can be live in two portals. Never send applicants to a retired portal URL.
+        if snap.complete or non_direct:
+            base = PORTALS[portal][1] + '/'
+            for other, (_, other_url, _) in PORTALS.items():
+                if other == portal:
+                    continue
+                conn.execute("""UPDATE jobs SET url=? || substr(id,length('bytedance:')+1) || ? WHERE source='bytedance' AND active=1
+                    AND url LIKE ? AND id IN (SELECT job_id FROM job_portal_listings WHERE portal=?)
+                    AND id NOT IN (SELECT job_id FROM job_portal_listings WHERE portal=?)""",
+                             (other_url+'/', '' if other=='global' else '/detail', base+'%', other, portal))
+        conn.execute("""INSERT OR REPLACE INTO job_sync_runs(source,checked_at,count,error,complete,reported_total,pages,listed_count)
+                     VALUES(?,?,?,?,?,?,?,?)""", (portal, checked, seen, snap.note, int(snap.complete), snap.total, snap.pages, len(rows)))
+    return {'portal': portal, 'pages': snap.pages, 'seen': seen, 'listed': len(rows), 'reported': snap.total, 'complete': snap.complete, 'note': snap.note}
 
 
-def sync(sources, max_pages=5):
-    result = []
-    for source in sources:
-        now = datetime.now(timezone.utc).isoformat()
-        try:
-            if source not in SOURCES:
-                raise ValueError('Unknown source')
-            complete = True
-            if source in DOMESTIC:
-                items, complete = fetch_domestic(source, max_pages)
-                payload = {'jobs': [row for item in items if (row := domestic_item(source, item))]}
-            else:
-                request = Request(f'https://boards-api.greenhouse.io/v1/boards/{source}/jobs?content=true', headers={'User-Agent': 'PingeShixi-JobSync/1.0'})
-                with urlopen(request, timeout=25) as response:
-                    payload = json.load(response)
-            result.append({'source': source, 'count': store_board(source, payload, now, complete), 'complete': complete})
-        except Exception as exc:
-            # A failed request must not expire previously verified listings.
-            with connect() as conn:
-                conn.execute('INSERT INTO job_sync_runs(source,checked_at,error) VALUES(?,?,?) ON CONFLICT(source) DO UPDATE SET checked_at=excluded.checked_at,error=excluded.error', (source, now, type(exc).__name__))
-            result.append({'source': source, 'error': type(exc).__name__})
-    return result
+def sync(portals, max_pages=None, index_path=None):
+    def progress(portal, snap):
+        if snap.pages == 1 or snap.pages % 10 == 0:
+            print(f'{portal}  {snap.pages} pages  {len(snap.rows)}/{snap.total} listings', flush=True)
+    reports, snapshots = [], {}
+    started = datetime.now(timezone.utc).isoformat()
+    for portal in portals:
+        snap = fetch_portal(portal, max_pages, progress)
+        if index_path:
+            snapshots[portal] = snap
+        reports.append(store_snapshot(portal, snap, datetime.now(timezone.utc).isoformat()))
+    if index_path:
+        from .job_catalog import write_index
+        write_index(index_path, snapshots, started)
+    return reports
 
 
 if __name__ == '__main__':
-    parser = argparse.ArgumentParser()
-    parser.add_argument('--source', choices=list(SOURCES), action='append')
-    parser.add_argument('--interval', type=int, default=0, help='Repeat every N seconds (minimum 3600); default runs once')
-    parser.add_argument('--max-pages', type=int, default=5, help='Maximum public pages per domestic source (1-100)')
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--source', choices=['bytedance', *PORTALS], action='append', help='Defaults to all three ByteDance portals')
+    parser.add_argument('--interval', type=int, default=0, help='Repeat after N seconds (at least 3600)')
+    parser.add_argument('--max-pages', type=int, help='Optional smoke-test limit per portal. Default reads to the last public page.')
+    parser.add_argument('--write-index', type=Path, help='Export a dated public search index without JDs or user records')
     args = parser.parse_args()
-    if args.interval and args.interval < 3600:
-        parser.error('--interval must be at least 3600 seconds')
-    if not 1 <= args.max_pages <= 100:
-        parser.error('--max-pages must be between 1 and 100')
+    if args.write_index and (args.source or args.max_pages or args.interval):
+        parser.error('--write-index requires one full three-portal run')
+    if args.interval and args.interval < 3600 or args.max_pages is not None and args.max_pages < 1:
+        parser.error('interval must be at least 3600 and max-pages must be positive')
     init_db()
+    portals = list(PORTALS) if not args.source or 'bytedance' in args.source else list(dict.fromkeys(args.source))
     while True:
-        result = sync(args.source or list(SOURCES), args.max_pages)
-        print(json.dumps(result, ensure_ascii=False, indent=2), flush=True)
+        reports = sync(portals, args.max_pages, args.write_index)
+        print(json.dumps(reports, ensure_ascii=False, indent=2), flush=True)
         if not args.interval:
             break
         time.sleep(args.interval)
-    raise SystemExit(1 if any('error' in row for row in result) else 0)
+    raise SystemExit(0 if all(r['complete'] or r['note']=='已到本次页数上限' for r in reports) else 1)

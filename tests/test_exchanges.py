@@ -97,7 +97,7 @@ def test_shared_question_anonymous_scope_revoke_and_deletion(tmp_path, monkeypat
     with client, extra_client() as friend, extra_client() as guest:
         login_verified(client, "seeker@example.com")
         with db.connect() as conn:
-            conn.execute("""INSERT INTO jobs VALUES('demo:1','demo','企业','数据分析实习','深圳','数据',0,
+            conn.execute("""INSERT INTO jobs(id,source,company,title,location,category,remote,url,description,updated_at,checked_at,active) VALUES('demo:1','demo','企业','数据分析实习','深圳','数据',0,
                 'https://example.com','JD','2026-12-01','2026-12-01',1)""")
         request = dict(question="做数据分析会参与访谈吗？",job_id="demo:1")
         qid = client.post("/api/talk/questions",json=request).json()["id"]

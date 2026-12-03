@@ -1,6 +1,5 @@
 from test_api import make_client, login_verified
-from test_jobs import job
-from server.sync_jobs import store_board
+from test_jobs import job, put, old_job
 
 
 def login(client, email):
@@ -16,10 +15,10 @@ def content(**changes):
 def test_experience_moderation_privacy_scope_and_withdrawal(tmp_path, monkeypatch):
     monkeypatch.setenv('DATA_ADMIN_EMAILS', 'editor@example.com')
     client, db = make_client(tmp_path, monkeypatch)
-    endpoint = '/api/jobs/figma:1/experiences'
+    endpoint = '/api/jobs/bytedance:1/experiences'
     with client:
-        store_board('figma', {'jobs': [job(1), job(2)]}, '2026-10-24')
-        store_board('stripe', {'jobs': [job(1)]}, '2026-10-24')
+        put([job(1), job(2)])
+        old_job(db)
         assert client.post(endpoint, json=content()).status_code == 401
         login(client, 'writer@example.com')
         assert client.post(endpoint, json=content(confirmed=False)).status_code == 400
@@ -45,13 +44,13 @@ def test_experience_moderation_privacy_scope_and_withdrawal(tmp_path, monkeypatc
         reading = client.get('/api/talk/reading').json()
         assert len(reading['notes']) == 1 and reading['notes'][0]['body'] == published[0]['body']
         assert set(reading['notes'][0]) == {'id','company','category','role_title','year','body'}
-        assert all(set(item) == {'id','company','category','location','title'} for item in reading['jobs'])
+        assert all(set(item) == {'id','company','category','kind','location','title'} for item in reading['jobs'])
         assert client.get('/api/talk/reading', params={'q':'访谈'}).json()['notes']
         assert client.get('/api/talk/reading', params={'q':'芯片设计'}).json()['notes'] == []
-        assert len(client.get('/api/jobs/figma:2/experiences').json()['experiences']) == 1
-        assert client.get('/api/jobs/stripe:1/experiences').json()['experiences'] == []
+        assert len(client.get('/api/jobs/bytedance:2/experiences').json()['experiences']) == 1
+        assert client.get('/api/jobs/figma:1/experiences').json()['experiences'] == []
         counts = {row['id']:row['experience_count'] for row in client.get('/api/jobs').json()['jobs']}
-        assert counts == {'figma:1':1,'figma:2':1,'stripe:1':0}
+        assert counts == {'bytedance:1':1,'bytedance:2':1}
         assert client.get(endpoint + '/mine').status_code == 401
         login(client, 'reader@example.com')
         assert client.delete(f'/api/job-experiences/{id}').status_code == 404
@@ -78,11 +77,11 @@ def test_experience_moderation_privacy_scope_and_withdrawal(tmp_path, monkeypatc
 def test_experience_limits_and_account_deletion(tmp_path, monkeypatch):
     client, db = make_client(tmp_path, monkeypatch)
     with client:
-        store_board('figma', {'jobs':[job()]}, '2026-10-24')
+        put([job()])
         login(client, 'writer@example.com')
         for _ in range(5):
-            assert client.post('/api/jobs/figma:1/experiences', json=content()).status_code == 200
-        assert client.post('/api/jobs/figma:1/experiences', json=content()).status_code == 429
+            assert client.post('/api/jobs/bytedance:1/experiences', json=content()).status_code == 200
+        assert client.post('/api/jobs/bytedance:1/experiences', json=content()).status_code == 429
         assert client.delete('/api/me').status_code == 200
         with db.connect() as conn:
             assert conn.execute('SELECT COUNT(*) FROM job_experiences').fetchone()[0] == 0

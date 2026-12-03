@@ -34,6 +34,7 @@ from .matching import rank_matches, score_pair
 from .intent import infer_tags, split_intro, topic_overlap
 from . import exchanges
 from .jobs import create_router as jobs_router
+from .job_catalog import load_if_fresh
 from .job_experiences import create_router as experiences_router
 
 load_dotenv()
@@ -125,6 +126,7 @@ def _allowed_hosts() -> list[str]:
 async def lifespan(_: FastAPI):
     _secret_key()
     init_db()
+    load_if_fresh()
     purge_seed_users()
     try:
         _maintain_pool()

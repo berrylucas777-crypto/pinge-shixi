@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 
 from .db import connect
 from .intent import infer_tags
+from .jobs import PUBLIC
 
 
 class ExperienceBody(BaseModel):
@@ -52,14 +53,14 @@ def create_router(current_user, data_admin, rate_limit):
                 condition + " ORDER BY year DESC,id DESC LIMIT 24", terms
             ).fetchall()
             # Give different directions room in the small home-page selection.
-            jobs = [] if question else conn.execute("""
+            jobs = [] if question else conn.execute(f"""
                 WITH ranked AS (
-                    SELECT id,company,title,category,location,updated_at,
-                           location LIKE '中国大陆%' AS domestic,
-                           row_number() OVER (PARTITION BY category ORDER BY location LIKE '中国大陆%' DESC,updated_at DESC,id) AS position
-                    FROM jobs WHERE active=1
+                    SELECT id,company,title,category,kind,location,updated_at,
+                           region='china' AS domestic,
+                           row_number() OVER (PARTITION BY category ORDER BY region='china' DESC,kind='intern' DESC,updated_at DESC,id) AS position
+                    FROM jobs j WHERE {PUBLIC}
                 )
-                SELECT id,company,title,category,location FROM ranked
+                SELECT id,company,title,category,kind,location FROM ranked
                 ORDER BY domestic DESC,position,updated_at DESC,id LIMIT 3
             """).fetchall()
         return {'notes': [dict(row) for row in notes], 'jobs': [dict(row) for row in jobs]}

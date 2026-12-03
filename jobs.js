@@ -10,6 +10,10 @@
   const search = document.querySelector('#jobSearch');
   const stages = { none: '未投递', applied: '已投递', interview: '面试中', offer: '已获 Offer', rejected: '已结束' };
   let jobs = [], personal = [], sources = [], selected = null, category = '', stage = 'all';
+  const kinds = {intern:'实习', campus:'应届校招', experienced:'社招', other:'其他类型'};
+  const pageSize = 24;
+  let offset = 0, nextOffset = null, total = 0, searchTimer, generation = 0, linked = null;
+  const pager = document.querySelector('#jobPager');
   const params = new URLSearchParams(location.search);
   const requestedView = params.get('view');
   const firstView = params.has('job') ? 'discover' :
@@ -34,16 +38,17 @@
     return 'other';
   }
   function filtered() {
+    if (destination !== 'saved') return jobs; // The server searches across the entire public catalog.
+    const kind = document.querySelector('#jobKind').value;
     const text = search.value.trim().toLowerCase();
     const location = document.querySelector('#jobLocation').value;
     const remote = document.querySelector('#remoteOnly').checked;
     return (destination === 'saved' ? personal.filter(j => j.saved || j.stage !== 'none') : jobs).filter(j =>
       (!text || `${j.title} ${j.company} ${j.location} ${j.category}`.toLowerCase().includes(text)) &&
-      (!category || j.category === category) && (!location || region(j.location) === location) && (!remote || j.remote) &&
+      (!category || j.category === category) && (!kind || j.kind === kind) && (!location || (j.region || region(j.location)) === location) && (!remote || j.remote) &&
       (destination !== 'saved' || stage === 'all' || (stage === 'saved' ? j.saved : j.stage === stage))
     ).sort((a,b) => {
       const sort = document.querySelector('#jobSort').value;
-      if (sort === 'company') return a.company.localeCompare(b.company, 'zh-CN');
       if (sort === 'domestic') {
         const rank = j => (region(j.location)==='china' ? 0 : 10) + (['AI / 数据','产品 / 设计','技术 / 工程'].includes(j.category) ? 0 : 1);
         if (rank(a)!==rank(b)) return rank(a)-rank(b);
@@ -78,9 +83,10 @@
     updateNav();
     const rows = filtered();
     const tracking = destination === 'saved';
+    document.querySelector('#jobSources').classList.toggle('is-hidden', tracking);
     view.dataset.mode = destination;
     document.querySelector('#jobsTitle').textContent = tracking ? '我的机会' : '发现实习';
-    document.querySelector('#jobsSubtitle').textContent = tracking ? '收藏与投递进展' : '看招聘要求，也看做过的人怎么说。';
+    document.querySelector('#jobsSubtitle').textContent = tracking ? '收藏与投递进展' : '字节跳动公开招聘，可按实习、校招和社招筛选。';
     document.querySelector('#trackerFilters').classList.toggle('is-hidden', !tracking);
     document.querySelectorAll('[data-stage]').forEach(button => {
       const key = button.dataset.stage;
@@ -89,20 +95,25 @@
       button.textContent = me?.user ? `${label} ${count}` : label;
       button.setAttribute('aria-pressed', String(stage===key));
     });
-    document.querySelector('#jobResultCount').textContent = tracking && !me?.user ? '收藏与投递进展' : `${rows.length} 个${tracking ? '我的机会' : '实习机会'}`;
+    document.querySelector('#jobResultCount').textContent = tracking ? (me?.user ? rows.length + ' 个我的机会' : '收藏与投递进展') : '共 ' + total.toLocaleString('zh-CN') + ' 个公开岗位';
+    pager.hidden = tracking || total <= pageSize;
+    document.querySelector('#jobPrev').disabled = offset === 0;
+    document.querySelector('#jobNext').disabled = nextOffset === null;
+    document.querySelector('#jobRange').textContent = rows.length ? (offset + 1) + '–' + (offset + rows.length) : '';
     list.setAttribute('aria-busy','false');
-    if (!rows.length) {
+    const externalSelection = !tracking && linked && selected === linked.id;
+    if (!rows.length && !externalSelection) {
       closeDetail();
-      list.innerHTML = `<div class="jobs-empty">${icon(tracking ? 'bookmark' : 'search')}<h2>${tracking ? '收藏的岗位会放在这里' : '暂时没有符合条件的岗位'}</h2><p>${tracking ? '在岗位详情点收藏，就能在这里记录投递进展。' : !jobs.length ? '岗位库还在更新，请稍后再来看看。' : '试试其他方向或地区。'}</p><button id="jobsEmptyAction">浏览全部机会</button></div>`;
+      list.innerHTML = `<div class="jobs-empty">${icon(tracking ? 'bookmark' : 'search')}<h2>${tracking ? '收藏的岗位会放在这里' : '暂时没有符合条件的岗位'}</h2><p>${tracking ? '在岗位详情点收藏，就能在这里记录投递进展。' : !sources.some(s => s.count) ? '字节官网岗位正在同步，可稍后再来。' : '试试其他关键词、招聘类型或地区。'}</p><button id="jobsEmptyAction">浏览全部机会</button></div>`;
       document.querySelector('#jobsEmptyAction').onclick = reset;
       selected = null;
       detail.innerHTML = `<div class="detail-placeholder">${icon('briefcase-business')}<h2>给下一步，留一点可能</h2><p>选中一个岗位，在这里查看完整信息。</p></div>`;
       icons(); return;
     }
-    if (!rows.some(j => j.id === selected)) selected = rows[0].id;
+    if (!externalSelection && !rows.some(j => j.id === selected)) selected = rows[0].id;
     list.innerHTML = rows.map(j => {
       const action = state(j.id);
-      return `<article class="job-card ${tracking && j.id === selected ? 'is-selected' : ''}"><button class="job-open" data-job-id="${esc(j.id)}" aria-label="查看 ${esc(j.company)} ${esc(j.title)}" ${tracking ? `aria-pressed="${j.id === selected}"` : 'aria-haspopup="dialog" aria-controls="jobDialog"'}><div class="company-line">${mark(j)}<span>${esc(j.company)}</span>${region(j.location)==='china'?'<span class="domestic-label">国内</span>':''}</div><h2>${esc(j.title)}</h2><div class="job-card-meta">${icon('map-pin')}<span>${esc(j.location.replace('中国大陆 · ',''))}</span></div>${j.experience_count ? `<span class="experience-availability">同公司同方向 · ${Number(j.experience_count)} 条经历</span>` : ''}<div class="job-card-bottom"><span class="job-tag">${esc(j.category)}</span><span>${!j.active ? '原站已下架' : action.stage !== 'none' ? stages[action.stage] : `${date(j.updated_at)} 发布 / 更新`}</span></div></button><button class="icon-command job-save" data-save-id="${esc(j.id)}" aria-label="${action.saved ? '取消收藏' : '收藏'} ${esc(j.title)}" title="${action.saved ? '取消收藏' : '收藏岗位'}" aria-pressed="${Boolean(action.saved)}">${icon('bookmark')}</button></article>`;
+      return `<article class="job-card ${tracking && j.id === selected ? 'is-selected' : ''}"><button class="job-open" data-job-id="${esc(j.id)}" aria-label="查看 ${esc(j.company)} ${esc(j.title)}" ${tracking ? `aria-pressed="${j.id === selected}"` : 'aria-haspopup="dialog" aria-controls="jobDialog"'}><div class="company-line">${mark(j)}<span>${esc(j.company)}</span>${(j.region || region(j.location))==='china'?'<span class="domestic-label">国内</span>':''}</div><h2>${esc(j.title)}</h2><div class="job-card-meta">${icon('map-pin')}<span>${esc(j.location.replace('中国大陆 · ',''))}</span></div>${j.experience_count ? `<span class="experience-availability">同公司同方向 · ${Number(j.experience_count)} 条经历</span>` : ''}<div class="job-card-bottom"><span class="job-tag">${esc(kinds[j.kind] || '其他类型')} · ${esc(j.category)}</span><span>${!j.active ? '原站已下架' : j.recent === 0 ? '待官网核对' : action.stage !== 'none' ? stages[action.stage] : `${date(j.updated_at || j.checked_at)} ${j.updated_at ? '发布 / 更新' : '核对'}`}</span></div></button><button class="icon-command job-save" data-save-id="${esc(j.id)}" aria-label="${action.saved ? '取消收藏' : '收藏'} ${esc(j.title)}" title="${action.saved ? '取消收藏' : '收藏岗位'}" aria-pressed="${Boolean(action.saved)}">${icon('bookmark')}</button></article>`;
     }).join('');
     list.querySelectorAll('[data-job-id]').forEach(button => button.onclick = () => {
       selected = button.dataset.jobId;
@@ -112,7 +123,7 @@
       else focusCard();
     });
     list.querySelectorAll('[data-save-id]').forEach(button => button.onclick = () => action(button.dataset.saveId, {saved:!state(button.dataset.saveId).saved}));
-    renderDetail(rows.find(j => j.id === selected)); icons();
+    renderDetail(externalSelection ? linked : rows.find(j => j.id === selected)); icons();
     if (expanded && detail.querySelector('details')) detail.querySelector('details').open = true;
     if (detailScroll) detail.querySelector('.detail-scroll').scrollTop = detailScroll;
     if (focusId) document.getElementById(focusId)?.focus({preventScroll:true});
@@ -121,7 +132,7 @@
     const s = state(j.id);
     const paragraphs = j.description.split(/\n\n+/).filter(Boolean);
     const paragraphHtml = rows => rows.map(p=>`<p>${esc(p)}</p>`).join('');
-    detail.innerHTML = `<button id="jobDetailClose" class="detail-close">${icon('chevron-left')}返回岗位列表</button><div class="detail-scroll"><div class="detail-topline"><div class="detail-company">${mark(j)}${esc(j.company)}</div><span class="job-tag">${j.active ? '官网公开岗位' : '原站已下架'}</span></div><h2 id="jobDetailTitle">${esc(j.title)}</h2><div class="detail-facts"><span>${icon('map-pin')}${esc(j.location)}</span><span>${icon('briefcase-business')}实习</span>${j.remote ? `<span>${icon('laptop')}远程</span>` : ''}</div><section id="jobExperiences" class="job-experiences" aria-label="实际工作经历" data-job-id="${esc(j.id)}"><p class="experience-muted">正在读取工作经历…</p></section><div class="description-heading"><h3>企业 JD</h3><span>来自招聘官网</span></div><div class="job-description">${paragraphHtml(paragraphs.slice(0,5)) || '<p>完整职位要求请查看原站。</p>'}${paragraphs.length>5 ? `<details><summary>展开完整岗位介绍</summary>${paragraphHtml(paragraphs.slice(5))}</details>` : ''}</div><div class="detail-source">来源：${esc(j.company)} 招聘页 · ${date(j.checked_at)} 读取<br />薪资、资格及截止日期以企业原站为准。</div></div><div class="detail-actions">${j.active ? `<a class="apply-link" href="${esc(j.url)}" target="_blank" rel="noopener noreferrer">原站申请${icon('arrow-up-right')}</a>` : '<span class="job-tag">该岗位已结束招聘</span>'}<button id="detailSave" class="icon-command" aria-label="${s.saved ? '取消收藏' : '收藏岗位'}" title="${s.saved ? '取消收藏' : '收藏岗位'}" aria-pressed="${Boolean(s.saved)}">${icon(s.saved ? 'bookmark-check' : 'bookmark')}</button><button id="detailShare" class="icon-command" aria-label="复制岗位链接" title="复制岗位链接">${icon('share-2')}</button><label class="stage-select"><select id="applicationStage" aria-label="投递进展">${Object.entries(stages).map(([key,label])=>`<option value="${key}" ${s.stage===key?'selected':''}>${label}</option>`).join('')}</select></label></div>`;
+    detail.innerHTML = `<button id="jobDetailClose" class="detail-close">${icon('chevron-left')}返回岗位列表</button><div class="detail-scroll"><div class="detail-topline"><div class="detail-company">${mark(j)}${esc(j.company)}</div><span class="job-tag">${!j.active ? '原站已下架' : j.recent === 0 ? '待官网核对' : '官网公开岗位'}</span></div><h2 id="jobDetailTitle">${esc(j.title)}</h2><div class="detail-facts"><span>${icon('map-pin')}${esc(j.location)}</span><span>${icon('briefcase-business')}${esc(kinds[j.kind] || '其他类型')}</span>${j.remote ? `<span>${icon('laptop')}远程</span>` : ''}</div><section id="jobExperiences" class="job-experiences" aria-label="实际工作经历" data-job-id="${esc(j.id)}"><p class="experience-muted">正在读取工作经历…</p></section><div class="description-heading"><h3>企业 JD</h3><span>来自招聘官网</span></div><div class="job-description">${paragraphHtml(paragraphs.slice(0,5)) || '<p>完整职位要求请查看原站。</p>'}${paragraphs.length>5 ? `<details><summary>展开完整岗位介绍</summary>${paragraphHtml(paragraphs.slice(5))}</details>` : ''}</div><div class="detail-source">来源：${esc(j.company)} 招聘页 · ${date(j.checked_at)} 读取<br />薪资、资格及截止日期以企业原站为准。</div></div><div class="detail-actions">${j.active ? `<a class="apply-link" href="${esc(j.url)}" target="_blank" rel="noopener noreferrer">${j.recent === 0 ? '去官网核对' : '原站申请'}${icon('arrow-up-right')}</a>` : '<span class="job-tag">该岗位已结束招聘</span>'}<button id="detailSave" class="icon-command" aria-label="${s.saved ? '取消收藏' : '收藏岗位'}" title="${s.saved ? '取消收藏' : '收藏岗位'}" aria-pressed="${Boolean(s.saved)}">${icon(s.saved ? 'bookmark-check' : 'bookmark')}</button><button id="detailShare" class="icon-command" aria-label="复制岗位链接" title="复制岗位链接">${icon('share-2')}</button><label class="stage-select"><select id="applicationStage" aria-label="投递进展">${Object.entries(stages).map(([key,label])=>`<option value="${key}" ${s.stage===key?'selected':''}>${label}</option>`).join('')}</select></label></div>`;
     const ask = document.createElement('button');
     ask.type = 'button';
     ask.className = 'ask-about-job';
@@ -134,7 +145,7 @@
     document.querySelector('#applicationStage').onchange = event => action(j.id,{stage:event.target.value});
     document.querySelector('#detailShare').onclick = async () => {
       const link = new URL('/', location.origin); link.searchParams.set('job',j.id);
-      try { await navigator.clipboard.writeText(`${j.company} · ${j.title}\n一起看看这个实习机会：${link}`); showToast('岗位分享链接已复制'); }
+      try { await navigator.clipboard.writeText(`${j.company} · ${j.title}\n一起看看这个岗位：${link}`); showToast('岗位分享链接已复制'); }
       catch { showToast('复制失败，请从原站复制链接'); }
     };
     if (dialog.open || destination === 'saved' && !matchMedia('(max-width:720px)').matches) loadExperiences(j);
@@ -234,7 +245,8 @@
     }
   }
   function focusCard() {
-    [...list.querySelectorAll('[data-job-id]')].find(button => button.dataset.jobId === returnFocusId)?.focus({preventScroll:true});
+    const card = [...list.querySelectorAll('[data-job-id]')].find(button => button.dataset.jobId === returnFocusId);
+    (card || document.querySelector('#jobResultCount')).focus({preventScroll:true});
   }
   function openDetail() {
     if (dialog.open) return;
@@ -246,7 +258,7 @@
     document.body.style.overflow = 'hidden';
     shell.style.overflow = 'hidden';
     detail.querySelector('.detail-close').focus({preventScroll:true});
-    loadExperiences(jobs.find(j => j.id === selected) || personal.find(j => j.id === selected));
+    loadExperiences(jobs.find(j => j.id === selected) || personal.find(j => j.id === selected) || linked);
   }
   function closeDetail() {
     if (!dialog.open) return;
@@ -301,30 +313,49 @@
   function reset() {
     search.value=''; category=''; stage='all'; document.querySelector('#jobLocation').value=''; document.querySelector('#remoteOnly').checked=false;
     document.querySelectorAll('[data-category]').forEach(b=>{b.classList.toggle('is-active',b.dataset.category==='');b.setAttribute('aria-pressed',String(b.dataset.category===''));});
+    document.querySelector('#jobKind').value='';
+    offset=0; loaded=false;
     navigate('discover');
   }
   async function refresh() {
+    const version = ++generation;
+    const qs = new URLSearchParams({limit:pageSize, offset, q:search.value.trim(), category,
+      region:document.querySelector('#jobLocation').value, kind:document.querySelector('#jobKind').value,
+      remote:document.querySelector('#remoteOnly').checked, sort:document.querySelector('#jobSort').value});
     list.setAttribute('aria-busy','true');
+    document.querySelector('#jobPrev').disabled = document.querySelector('#jobNext').disabled = true;
     try {
-      const data = await api('/api/jobs'); jobs=data.jobs; sources=data.sources; loaded=true;
-      if (sharedJob && !sharedOpened) {
-        if (!jobs.some(j => j.id === sharedJob)) {
-          try { jobs.push(await api('/api/jobs/' + encodeURIComponent(sharedJob))); }
-          catch (error) { showToast(error.message); }
-        }
-        selected = jobs.find(j => j.id === sharedJob)?.id || null;
-      }
-      const successful = sources.filter(s=>!s.error).length;
-      document.querySelector('#sourceStatus').textContent = successful ? `${successful} 个企业来源` : '等待岗位同步';
+      const data = await api('/api/jobs?' + qs);
+      if (version !== generation || destination !== 'discover') return;
+      if (offset && !data.jobs.length) { offset=0; return refresh(); }
+      jobs=data.jobs; sources=data.sources; total=data.total; nextOffset=data.next_offset; loaded=true;
+      document.querySelector('#sourceStatus').textContent = sources.some(s => s.count) ? '字节招聘官网' : '等待岗位同步';
       render();
     } catch (error) {
-      list.setAttribute('aria-busy','false');
-      list.innerHTML=`<div class="jobs-empty"><h2>岗位暂时没加载出来</h2><p>${esc(error.message)}</p><button id="retryJobs">重新加载</button></div>`;
+      if (version !== generation || destination !== 'discover') return;
+      loaded = false; pager.hidden = true; list.setAttribute('aria-busy','false');
+      document.querySelector('#jobResultCount').textContent = '岗位暂时无法读取';
+      list.innerHTML='<div class="jobs-empty"><p>' + esc(error.message) + '</p><button id="retryJobs">重新加载</button></div>';
       document.querySelector('#retryJobs').onclick=refresh;
     }
   }
+  function filterChanged(delay=0) {
+    clearTimeout(searchTimer);
+    if (destination === 'saved') { render(); return; }
+    ++generation; offset=0; loaded=false; linked=null;
+    searchTimer=setTimeout(refresh, delay);
+  }
+  async function changePage(next) {
+    if (next == null) return;
+    offset=next; linked=null; selected=null;
+    await refresh();
+    if (destination === 'discover') document.querySelector('#jobResultCount').focus();
+  }
+  document.querySelector('#jobPrev').onclick=()=>changePage(Math.max(0, offset-pageSize));
+  document.querySelector('#jobNext').onclick=()=>changePage(nextOffset);
   async function navigate(next) {
     if (next !== destination) {
+      clearTimeout(searchTimer); ++generation; offset=0; loaded=false; linked=null;
       const url = new URL(location.href);
       url.searchParams.delete('job');
       url.searchParams.delete('ask');
@@ -335,7 +366,7 @@
     const preserveView = next === destination && !view.classList.contains('is-hidden');
     if (next !== destination && next !== 'community') {
       document.querySelector('.site-shell').scrollTop=0;
-      search.value=''; category=''; stage='all';
+      search.value=''; category=''; stage='all'; document.querySelector('#jobKind').value='';
       document.querySelector('#jobLocation').value=''; document.querySelector('#remoteOnly').checked=false;
       document.querySelectorAll('[data-category]').forEach(b=>{b.classList.toggle('is-active',b.dataset.category==='');b.setAttribute('aria-pressed',String(b.dataset.category===''));});
       document.querySelectorAll('[data-stage]').forEach(b=>b.classList.toggle('is-active',b.dataset.stage==='all'));
@@ -361,10 +392,15 @@
     }
     if (!preserveView) { hideAllViews(); view.classList.remove('is-hidden'); }
     updateNav();
-    if (loaded) render(); else await refresh();
-    if (sharedJob && !sharedOpened && next==='discover') {
-      const target = [...list.querySelectorAll('[data-job-id]')].find(b=>b.dataset.jobId===sharedJob);
-      if (target) { sharedOpened=true; target.scrollIntoView({block:'nearest'}); target.click(); }
+    if (next === 'saved' || loaded) render(); else await refresh();
+    if (sharedJob && !sharedOpened && next === 'discover' && destination === next) {
+      sharedOpened = true;
+      try {
+        const item = jobs.find(j => j.id === sharedJob) || await api('/api/jobs/' + encodeURIComponent(sharedJob));
+        if (destination !== next) return;
+        linked=item; selected=item.id; returnFocusId=item.id;
+        render(); openDetail();
+      } catch (error) { showToast(error.message); }
     }
   }
   async function authChanged() {
@@ -392,13 +428,16 @@
     navigate('community');
   };
   document.querySelector('#jobSources').onclick=()=>{
-    openSheet(`<h2 id="sheetTitle">岗位来源</h2><p>国内来自小米、字节跳动招聘官网；海外来自企业 Greenhouse 招聘页。展示近期公开机会，不代表完整招聘列表。</p>${sources.map(s=>`<div class="source-row"><strong>${esc(s.name || s.source)}</strong><small>${s.error?'本轮同步未成功，保留上次数据':`本轮 ${s.count} 个实习岗位${s.complete?'':' · 部分列表'}`}<br />${date(s.checked_at)} 同步</small></div>`).join('')||'<p>尚未完成首次同步。</p>'}<p>岗位会变化，是否仍在招聘及申请要求以企业原站为准。</p>`);
+    openSheet('<h2 id="sheetTitle">岗位来源</h2><p>仅收录字节跳动官网对外开放的自招岗位，已排除第三方派遣和劳务顾问。同一职位按官网 ID 去重，各入口数量可能重叠。</p>' +
+      sources.map(s => '<div class="source-row"><a href="' + esc(s.url) + '" target="_blank" rel="noopener noreferrer">' + esc(s.name) + '</a><small>' +
+        (s.checked_at ? (s.complete ? '已读完' : s.error?.startsWith('翻页期间') ? '已到末页，期间有变动' : '部分收录') + ' · 本轮读取 ' + s.count + (s.reported_total == null ? '' : ' / 官网 ' + s.reported_total) + ' 个 · 收录 ' + s.listed_count + ' 个<br>' + date(s.checked_at) + ' 核对' : '等待首次同步') +
+        '</small></div>').join('') + '<p>官网招聘随时变化，申请条件和开放状态以原站为准。</p>');
   };
-  search.addEventListener('input',render);
-  ['jobLocation','remoteOnly','jobSort'].forEach(id=>document.querySelector(`#${id}`).addEventListener('change',render));
+  search.addEventListener('input',()=>filterChanged(180));
+  ['jobLocation','jobKind','remoteOnly','jobSort'].forEach(id=>document.querySelector('#'+id).addEventListener('change',()=>filterChanged()));
   document.querySelectorAll('[data-category]').forEach(b=>b.onclick=()=>{
     category=b.dataset.category;
-    document.querySelectorAll('[data-category]').forEach(el=>{el.classList.toggle('is-active',el===b);el.setAttribute('aria-pressed',String(el===b));});render();
+    document.querySelectorAll('[data-category]').forEach(el=>{el.classList.toggle('is-active',el===b);el.setAttribute('aria-pressed',String(el===b));});filterChanged();
   });
   document.querySelectorAll('[data-stage]').forEach(b=>b.onclick=()=>{stage=b.dataset.stage;document.querySelectorAll('[data-stage]').forEach(el=>el.classList.toggle('is-active',el===b));render();});
   window.PingoJobs = {navigate, hide, authChanged, loginCancelled, firstView, community: () => ['community','matches'].includes(destination),

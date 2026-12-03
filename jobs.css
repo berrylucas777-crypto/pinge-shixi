@@ -205,3 +205,8 @@ body { background: #f4f6f8; }
 }
 @media (prefers-reduced-motion: reduce) { .job-detail.has-content { animation: none; } .jobs-workspace *, .workspace-nav * { transition: none !important; } }
 @media (prefers-reduced-transparency: reduce) { .workspace-nav, .jobs-toolbar, .job-detail, .detail-actions { backdrop-filter: none; background: #fff; } }
+
+.job-pager:not([hidden]) { display:flex; align-items:center; justify-content:center; gap:16px; margin:18px 0 6px; color:#536573; font-size:12px; font-variant-numeric:tabular-nums; }
+.job-pager button { border:1px solid #d7e1e5; background:#fff; color:#243746; padding:8px 14px; border-radius:8px; cursor:pointer; font:inherit; }
+.job-pager button:disabled { opacity:.45; cursor:default; }
+@media (max-width:720px) { .job-select { min-width:0; } .job-select select { width:auto; min-width:0; } }
