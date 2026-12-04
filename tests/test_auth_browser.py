@@ -591,7 +591,8 @@ def test_picker_needs_no_typing_and_preserves_direction_after_login(browser_app)
     expect(title).to_have_text("我做过的项目")
     expect(page.locator("#profileIntro")).not_to_be_visible()
     page.locator("#resumeKeywords").click()
-    expect(page.locator("#toast")).to_have_text("尚在开发中")
+    expect(page.locator("#resumeImport")).to_be_visible()
+    page.locator("#closeSheet").click()
     groups = picker.get_by_role("group")
     assert groups.get_by_role("heading").all_text_contents() == ["岗位方向", "业务对象", "工作重点", "技能工具", "业务场景", "项目阶段"]
     assert picker.locator("[data-tag]").count() == 70
@@ -656,8 +657,9 @@ def test_picker_needs_no_typing_and_preserves_direction_after_login(browser_app)
     page.locator("#editMatchTags").click()
     archive = page.locator("#archiveProjectTags")
     requests_before = list(writes)
-    page.locator("#archiveView").get_by_role("button", name="上传简历提取标签").click()
-    expect(page.locator("#toast")).to_have_text("尚在开发中")
+    page.locator("#archiveView").get_by_role("button", name="从简历提取经历").click()
+    expect(page.locator("#resumeImport")).to_be_visible()
+    page.locator("#closeSheet").click()
     assert not file_pickers and writes == requests_before
     page.locator("#archiveForm").get_by_role("button", name="下一步").click()
     any_tag = archive.get_by_role("button", name="都可以", exact=True)
@@ -748,7 +750,7 @@ def test_plaza_browses_two_columns_opens_person_and_delays_login_until_send(brow
     errors = []
     page.on("pageerror", lambda exc: errors.append(str(exc)))
     page.goto(url)
-    cards = page.locator(".plaza-card")
+    cards = page.locator(".plaza-card[data-person]")
     expect(cards).to_have_count(4)
     expect(page.locator("#profileView")).not_to_be_visible()
     expect(page.locator("#guidesSection")).not_to_have_attribute("open","")
@@ -802,7 +804,7 @@ def test_plaza_pages_can_retry_and_search_clears_the_old_cards(browser_app):
             route.continue_()
     page.route("**/api/talk/plaza?*", fail_once)
     page.goto(url)
-    cards = page.locator(".plaza-card")
+    cards = page.locator(".plaza-card[data-person]")
     expect(cards).to_have_count(12)
     first = cards.first.get_attribute("data-person")
     page.locator("#plazaPager").scroll_into_view_if_needed()
@@ -838,7 +840,8 @@ def test_empty_match_returns_to_plaza_and_can_publish_without_retyping(browser_a
     owner.locator("#browsePlaza").click()
     expect(owner.locator("#communityGuestTitle")).to_be_visible()
     guest.goto(url)
-    expect(guest.locator("#browseFeedback")).to_contain_text("还没有人公开")
+    expect(guest.locator(".plaza-project")).to_be_visible()
+    expect(guest.locator(".plaza-card[data-person]")).to_have_count(0)
     owner.locator("#joinCommunity").click()
     owner.locator("#shareFromWait").click()
     expect(owner.locator("#offerText")).to_have_value("可以聊SQL、产品")
@@ -847,19 +850,20 @@ def test_empty_match_returns_to_plaza_and_can_publish_without_retyping(browser_a
     owner.get_by_role("button",name="公开话题并接收提问").click()
     expect(owner.locator("#infoSheet")).not_to_be_visible()
     expect(owner.locator("#offerLabel")).to_have_text("管理我的经验卡")
-    expect(owner.locator("#plazaEmptyHint")).to_contain_text("你的经验卡已经公开")
+    expect(owner.locator(".plaza-project")).to_be_visible()
+    expect(owner.locator(".plaza-card[data-person]")).to_have_count(0)
     guest.reload()
-    expect(guest.locator(".plaza-card")).to_contain_text(topic)
+    expect(guest.locator(".plaza-card[data-person]")).to_contain_text(topic)
     expect(guest.locator("#loginDialog")).not_to_be_visible()
-    guest.locator(".plaza-card").click()
+    guest.locator(".plaza-card[data-person]").click()
     guest.locator("#plazaAsk").click()
     expect(guest.locator("#inviteQuestion")).not_to_have_value("")
     owner.locator("#offerTopic").click()
     owner.locator("#stopTopic").click()
     expect(owner.locator("#infoSheet")).not_to_be_visible()
     guest.reload()
-    expect(guest.locator("#browseFeedback")).to_contain_text("还没有人公开")
-    expect(guest.locator(".plaza-card")).to_have_count(0)
+    expect(guest.locator(".plaza-project")).to_be_visible()
+    expect(guest.locator(".plaza-card[data-person]")).to_have_count(0)
 
 
 def test_guest_preview_error_retry_empty_and_navigation_stay_anonymous(browser_app):
@@ -927,3 +931,106 @@ def test_reveal_existing_account_requires_a_decision_and_candidate_rechecks(brow
     expect(visitor.locator('#guestMatchTitle')).to_contain_text('有变化')
     assert visitor.request.get(url+'/api/me').json()['user']['tags']==['产品']
     expect(visitor.locator('body')).not_to_contain_text("私密昵称")
+
+
+def test_guest_imports_resume_to_offer_only_after_review(browser_app):
+    browser, url, db, expect = browser_app
+    page=browser.new_page(viewport={'width':390,'height':800})
+    uploads=[]
+    page.on('request',lambda r: uploads.append(r.url) if '/api/resume/preview?' in r.url else None)
+    page.goto(url+'/?view=matches')
+    root=page.locator('#onboardProjectTags')
+    root.get_by_role('button',name='设计',exact=True).click()
+    page.locator('#profileNotes > summary').click()
+    page.locator('#profileIntro').fill('我做过原型设计。')
+    page.locator('#resumeKeywords').click()
+    file={'name':'demo.txt','mimeType':'text/plain','buffer':'我搭建过 Python 数据看板，用 SQL 分析留存。'.encode()}
+    page.locator('#resumeFile').set_input_files(file)
+    assert not uploads
+    page.locator('#resumeRead').click()
+    expect(page.locator('#resumeSummary')).to_have_value(__import__('re').compile('Python'))
+    page.keyboard.press('Escape')
+    expect(page.locator('#resumeImport')).to_have_count(0)
+    expect(root.get_by_role('button',name='Python',exact=True)).to_have_attribute('aria-pressed','false')
+    page.locator('#resumeKeywords').click()
+    page.locator('#resumeFile').set_input_files(file)
+    page.locator('#resumeRead').click()
+    page.locator('[data-resume-tag="SQL"]').click()
+    page.locator('#resumeSummary').fill('使用 Python 做过看板。')
+    page.locator('#resumeApply').click()
+    expect(page.locator('#offerReview')).to_have_value('我做过原型设计。\n使用 Python 做过看板。')
+    expect(root.get_by_role('button',name='设计',exact=True)).to_have_attribute('aria-pressed','true')
+    expect(root.get_by_role('button',name='Python',exact=True)).to_have_attribute('aria-pressed','true')
+    expect(root.get_by_role('button',name='SQL',exact=True)).to_have_attribute('aria-pressed','false')
+    page.locator('#profileSubmit').click()
+    expect(root.get_by_role('button',name='Python',exact=True)).to_have_attribute('aria-pressed','false')
+    expect(page.locator('#loginDialog')).not_to_be_visible()
+    with db.connect() as conn:
+        assert not conn.execute('SELECT COUNT(*) FROM users').fetchone()[0]
+    page.close()
+
+
+def test_read_author_archive_search_covenant_and_job_interview(browser_app):
+    browser,url,db,expect=browser_app
+    page=browser.new_page(viewport={'width':390,'height':844})
+    page.goto(url)
+    page.locator('#aboutButton').click()
+    expect(page.locator('#sheetContent')).to_contain_text('我们的社区公约')
+    page.locator('#closeBrandInfo').click()
+    page.locator('.plaza-project').click()
+    expect(page.locator('#sheetContent')).to_contain_text('Soul 群聊 AI 助手')
+    expect(page.locator('#sheetContent')).to_contain_text('妆辩')
+    page.keyboard.press('Escape')
+    expect(page.locator('[data-archive]')).to_have_count(4)
+    page.locator('#archiveMore').click()
+    expect(page.locator('[data-archive]')).to_have_count(12)
+    page.locator('[data-archive]').first.click()
+    expect(page.locator('#sheetContent')).to_contain_text('未绑定站内聊天账号')
+    page.locator('#archiveFind').click()
+    expect(page.locator('[data-archive]')).to_have_count(0)
+    expect(page.locator('#loginDialog')).not_to_be_visible()
+    page.goto(url+'/?job=bytedance%3A1')
+    page.get_by_role('button',name=__import__('re').compile('看过往面经')).click()
+    expect(page.locator('.interview-notes')).to_contain_text('这个岗位还没有已公开的面经')
+    page.locator('.interview-notes .experience-editor summary').click()
+    form=page.locator('#interviewForm')
+    body='我在项目复盘环节被问到如何选取指标，准备具体取舍比复述项目背景有用。'
+    form.locator('textarea').fill(body)
+    form.locator('[name=confirmed]').check()
+    form.locator('[type=submit]').click()
+    expect(page.locator('#loginDialog')).to_be_visible()
+    verify_dialog(page,'interviewer@example.com')
+    expect(page.locator('.interview-notes')).to_contain_text('待审核')
+    with db.connect() as conn:
+        row=conn.execute('SELECT kind,job_id,body FROM job_experiences').fetchone()
+        assert tuple(row)==('interview','bytedance:1',body)
+    page.close()
+
+
+def test_archive_resume_import_preserves_existing_directions_until_save(browser_app):
+    browser,url,_,expect=browser_app
+    page=browser.new_page()
+    page.goto(url+'/?view=talks')
+    page.locator('#jobLogin').click()
+    verify_dialog(page,'archive-reader@example.com')
+    expect(page.locator('#loginDialog')).not_to_be_visible()
+    initial={'tags':['设计'],'learn_tags':['运营'],'target_mode':'tags','experience':'以前做过原型。','content_confirmed':True}
+    assert page.request.post(url+'/api/me/onboard',data=initial).ok
+    page.goto(url+'/?view=matches')
+    page.locator('#editMatchTags').click()
+    page.locator('#archiveForm [data-resume-keywords]').click()
+    page.locator('#resumeFile').set_input_files({'name':'skills.txt','mimeType':'text/plain','buffer':'我使用 Python 开发了项目原型并记录测试方法。'.encode()})
+    page.locator('#resumeRead').click()
+    expect(page.locator('#resumeApply')).to_be_visible()
+    page.locator('#resumeSummary').fill('我用 Python 做了原型。')
+    page.locator('#resumeApply').click()
+    expect(page.locator('#archiveExperience')).to_have_value('以前做过原型。\n我用 Python 做了原型。')
+    assert page.request.get(url+'/api/me').json()['user']['tags']==['设计']
+    page.locator('#archiveForm').get_by_role('button',name='下一步').click()
+    expect(page.locator('#archiveProjectTags [data-tag="运营"]')).to_have_attribute('aria-pressed','true')
+    page.locator('#archiveForm').get_by_role('button',name='保存档案').click()
+    expect(page.locator('#archiveView')).not_to_be_visible()
+    profile=page.request.get(url+'/api/me').json()['user']
+    assert {'设计','Python'}<=set(profile['tags']) and profile['learn_tags']==['运营']
+    assert 'Python' in profile['experience']
+    page.close()

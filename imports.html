@@ -13,14 +13,18 @@
         <div>
           <p class="review-eyebrow">拼个实习</p>
           <h1>内容管理</h1>
-          <p>工作经历先审核后公开；审核通过不代表已核验任职。资料导入独立管理，不进入真人匹配池。</p>
+          <p>工作经历和面经先审核后公开。审核通过不代表已核验任职或面试。资料导入独立管理，不进入真人匹配池。</p>
         </div>
         <a class="text-button" href="/">返回产品</a>
       </div>
-      <section class="review-panel" aria-label="工作经历审核">
-        <div class="review-toolbar"><strong>工作经历审核</strong><label>状态 <select id="experienceStatus"><option value="pending">待审核</option><option value="reported">被举报</option><option value="published">已公开</option><option value="rejected">未通过 / 已下架</option></select></label><button class="text-button" id="refreshExperiences" type="button">刷新</button></div>
+      <section class="review-panel" aria-label="工作经历与面经审核">
+        <div class="review-toolbar"><strong>工作经历与面经审核</strong><label>状态 <select id="experienceStatus"><option value="pending">待审核</option><option value="reported">被举报</option><option value="published">已公开</option><option value="rejected">未通过 / 已下架</option></select></label><button class="text-button" id="refreshExperiences" type="button">刷新</button></div>
         <p>仅保留本人工作内容与建议。移除隐私、机密、广告及人身攻击，不因评价负面而下架。</p>
         <div id="experienceReviewRows" aria-live="polite"></div>
+      </section>
+      <section class="review-panel" aria-label="群友卡纠错与撤下">
+        <div class="review-toolbar"><strong>群友卡纠错与撤下</strong><button id="refreshArchiveFlags" class="text-button" type="button">刷新</button></div>
+        <div id="archiveFlags" aria-live="polite"></div>
       </section>
       <section class="review-panel import-panel">
         <div class="import-grid">
@@ -42,6 +46,6 @@
         <div id="batchRows"></div>
       </section>
     </main>
-    <script src="/imports.js?v=20261024.5"></script>
+    <script src="/imports.js?v=community5-20261024.5"></script>
   </body>
 </html>

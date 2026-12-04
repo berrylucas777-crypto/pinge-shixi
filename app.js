@@ -82,6 +82,7 @@ function openSheet(content) {
 
 function closeSheet() {
   if (infoSheet.classList.contains('is-hidden')) return;
+  window.PingoResume?.discard();
   infoSheet.classList.add('is-hidden');
   sheetBackdrop.classList.add('is-hidden');
   document.body.style.overflow = sheetScrollLock.body;
@@ -720,9 +721,6 @@ document.querySelector('#parseProfileIntro').onclick = async event => {
   } catch (error) { profileError.textContent = error.message; }
   finally { button.disabled = false; next.disabled = false; }
 };
-document.querySelectorAll('[data-resume-keywords]').forEach(button => {
-  button.onclick = () => showToast('尚在开发中');
-});
 document.querySelector('#editMatchTags').onclick = showArchive;
 
 profileForm.addEventListener('submit', async event => {
@@ -812,14 +810,18 @@ exploreTab.addEventListener('click', () => setResultsView('explore'));
 
 document.querySelector('#aboutButton').addEventListener('click', () => {
   openSheet('<img class="brand-dialog-mark" alt="" src="assets/pingo-mascot.webp"><h2 id="sheetTitle">拼个实习怎么玩</h2>' +
-    '<p>先逛搭子广场，看看大家愿意聊的项目。想按自己的方向找人，可以点“匹配搭子”，选做过和想了解的项目标签。</p>' +
-    '<p>问卷填完就能看有没有匹配，查看匹配搭子的资料时再登录。你也可以从广场或具体岗位发出邀请。对方同意后，在“我的搭子”一对一聊天，也可以只回复一次。</p>' +
+    '<p class="community-lead">你刚踩过的一个坑，可能正是另一个人开口想问的事。</p>' +
+    '<p>先逛项目，或点“匹配搭子”选做过的事和想了解的事。看到合适的人就问一个具体问题，对方同意后，在“我的搭子”继续聊。</p>' +
+    '<section class="community-pact" aria-labelledby="pactTitle"><h3 id="pactTitle">我们的社区公约</h3><dl>' +
+    '<dt>讲你亲手做过的那一段</dt><dd>说说当时卡在哪里、你试了什么。不确定的地方，直接说“不知道”就好。</dd>' +
+    '<dt>带走经验，也留下一点经验</dt><dd>像做开源项目一样，把别人能复用的方法写下来。后来试出了新办法，欢迎回来补一句。</dd>' +
+    '<dt>先问一句“你方便吗”</dt><dd>你可以只回一次，也可以婉拒。聊到公开资料时记得注明出处。转述私聊、发简历或截图前，先问本人。请把联系方式和未公开的业务细节留在广场之外。</dd></dl></section>' +
     '<button id="closeBrandInfo" class="primary-button">回去逛逛</button>');
   document.querySelector('#closeBrandInfo').onclick = closeSheet;
 });
 
 document.querySelector('#privacyButton').addEventListener('click', () => {
-  openSheet('<h2 id="sheetTitle">隐私说明</h2><p>游客只能看到本人主动公开的话题、由话题归纳的标签和化名。已登录成员还能看到明确开放给成员的昵称和项目经历。你可以收起公开话题，也可以在“我的档案”调整成员可见范围。岗位自述经审核匿名展示，具体经历仍可能让熟人识别你。</p><p>邀请和聊天仅双方可见，站内聊天不公开邮箱。在岗位里主动报名后，会向浏览者展示你的昵称和该意愿，可随时撤回。聊后记录仅自己可见。主动分享的问题链接可供持有链接的人阅读。</p>');
+  openSheet('<h2 id="sheetTitle">隐私说明</h2><p>广场的成员话题以化名展示。署名项目由作者另行同意公开。群友经验卡经授权匿名整理，不公开群昵称和联系方式。已登录成员还能看到明确开放给成员的昵称和项目经历。你可以收起公开话题，也可以在“我的档案”调整成员可见范围。岗位自述经审核匿名展示，具体经历仍可能让熟人识别你。</p><p>邀请和聊天仅双方可见，站内聊天不公开邮箱。在岗位里主动报名后，会向浏览者展示你的昵称和该意愿，可随时撤回。聊后记录仅自己可见。主动分享的问题链接可供持有链接的人阅读。</p>');
 });
 
 avatarButton.addEventListener('click', () => {

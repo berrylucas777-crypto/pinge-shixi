@@ -13,14 +13,16 @@
   const purposeName = e => e.purpose === 'prepare' ? '一起准备' : e.purpose === 'offer' ? '分享项目经验' : '请教经验';
   const statusName = e => ({pending:e.incoming ? '收到邀请' : '等待回应', written:'已文字回复', accepted:'已同意约聊',
     chatting:'站内聊天', closed:'对话已结束', declined:'这次不方便', historical:'过去的联系'})[e.status];
-  function jobPanel(detail, job, closeDetail, openDetail) {
+  function jobPanel(detail, job, closeDetail, openDetail, loadInterviews) {
     const wrap = document.createElement('section');
     wrap.className = 'job-partners'; wrap.setAttribute('aria-label', '按这个岗位匹配搭子');
     wrap.innerHTML = '<h3>从这个岗位找搭子</h3><div class="job-intents" role="group" aria-label="选择匹配意向">' +
       '<button type="button" class="ask-about-job" data-purpose="consult" aria-pressed="false" aria-controls="jobPeople">' + icon('messages-square') +
       '<span><strong>请教项目经验</strong><small>找做过相关工作的人</small></span></button>' +
       '<button type="button" data-purpose="prepare" aria-pressed="false" aria-controls="jobPeople">' + icon('users-round') +
-      '<span><strong>拼实习搭子</strong><small>找想一起准备的人</small></span></button></div>' +
+      '<span><strong>拼实习搭子</strong><small>找想一起准备的人</small></span></button>' +
+      '<button type="button" data-purpose="interviews" aria-pressed="false" aria-controls="jobPeople">' + icon('notebook-text') +
+      '<span><strong>看过往面经</strong><small>读这个岗位的面试复盘</small></span></button></div>' +
       '<div id="jobPeople" class="job-people" hidden></div>';
     detail.querySelector('#jobExperiences').before(wrap);
     const people = $('#jobPeople', wrap), path = 'jobs/' + encodeURIComponent(job.id) + '/people';
@@ -30,6 +32,14 @@
       const valid = () => seq === generation && wrap.isConnected;
       wrap.querySelectorAll('[data-purpose]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.purpose === purpose)));
       people.hidden = false;
+      people.replaceChildren();
+      if (purpose === 'interviews') {
+        const panel = document.createElement('section');
+        panel.className = 'job-experiences interview-notes'; panel.dataset.jobId = job.id;
+        panel.setAttribute('aria-label','这个岗位的面经'); people.append(panel);
+        panel.textContent = '正在读取面经…';
+        await loadInterviews(panel); return;
+      }
       people.innerHTML = '<p role="status">正在匹配…</p>';
       try {
         const data = await call(path + '?purpose=' + purpose);

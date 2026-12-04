@@ -92,7 +92,7 @@ async function loadExperiences() {
     const status = document.querySelector('#experienceStatus').value;
     const data = await request('/api/admin/job-experiences?status=' + encodeURIComponent(status));
     region.innerHTML = data.experiences.length ? data.experiences.map(row =>
-      '<article class="experience-entry"><div class="experience-meta"><strong>' + escapeHtml(row.company + ' · ' + row.role_title) + '</strong><span>' + row.year + ' 年 · ' + escapeHtml(row.category) + '</span></div>' +
+      '<article class="experience-entry"><div class="experience-meta"><strong>' + escapeHtml((row.kind === 'interview' ? '面经' : '工作经历') + ' · ' + row.company + ' · ' + row.role_title) + '</strong><span>' + row.year + ' 年 · ' + escapeHtml(row.category) + '</span></div>' +
       '<p class="experience-body">' + escapeHtml(row.body) + '</p>' +
       '<p class="experience-muted">' + row.reports.map(r => escapeHtml(r.reason) + ' × ' + r.n).join('；') + '</p>' +
       '<button class="text-button" data-review-id="' + row.id + '" data-status="published">通过并公开</button> ' +
@@ -113,3 +113,22 @@ async function loadExperiences() {
 document.querySelector('#experienceStatus').onchange = loadExperiences;
 document.querySelector('#refreshExperiences').onclick = loadExperiences;
 loadExperiences();
+
+async function loadArchiveFlags() {
+  const box = document.querySelector('#archiveFlags');
+  try {
+    const {cards} = await request('/api/admin/archive-cards');
+    box.innerHTML = cards.map(c => '<article class="experience-entry"><strong>' + escapeHtml(c.offer || c.seek) +
+      '</strong><p>' + (c.hidden ? '已撤下' : '待复核') + '</p>' + c.flags.map(f => '<p>' + escapeHtml(f.reason) + ' ' + escapeHtml(f.note) + '</p>').join('') +
+      (c.hidden ? '<button data-hide="0">恢复公开</button>' : '<button data-hide="1">撤下此卡</button> <button data-hide="0">保留并结案</button>')
+        .replaceAll('data-hide=', 'data-card="' + c.id + '" data-hide=') + '</article>').join('') || '<p>暂无待处理或已撤下的群友卡。</p>';
+    box.querySelectorAll('[data-card]').forEach(b => b.onclick = async () => {
+      if (!confirm('确认' + b.textContent + '？')) return;
+      b.disabled = true;
+      try { await request('/api/admin/archive-cards/' + b.dataset.card,{method:'PATCH',body:JSON.stringify({hidden:b.dataset.hide==='1'})}); await loadArchiveFlags(); }
+      catch(e) { b.disabled = false; box.insertAdjacentHTML('afterbegin','<p role="alert">' + escapeHtml(e.message) + '</p>'); }
+    });
+  } catch(e) { box.textContent = e.message; }
+}
+document.querySelector('#refreshArchiveFlags').onclick = loadArchiveFlags;
+loadArchiveFlags();

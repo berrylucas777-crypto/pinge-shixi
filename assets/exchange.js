@@ -42,7 +42,7 @@
       url.searchParams.delete('ask');
       history.replaceState(null, '', url);
     }
-    q = ''; job = null; input.value = ''; sharedKey = null; generation++;
+    liveOnly = false; q = ''; job = null; input.value = ''; sharedKey = null; generation++;
     $('#sharedQuestion').replaceChildren(); $('#questionJob').replaceChildren();
     document.querySelectorAll('.plaza-resources details[open]').forEach(box => { box.open = false; });
   }
@@ -94,6 +94,82 @@
   function byline(p) {
     return '<span class="plaza-byline">' + icon('circle-user-round') + '<span>' + esc(p.name) + '</span></span>';
   }
+  let featured = null, archiveRows = [], archiveShown = 0, liveOnly = false;
+  function appendArchive(n, focus = false) {
+    const start = archiveShown, batch = archiveRows.slice(start, start + n);
+    for (const p of batch) {
+      const card = document.createElement('button');
+      card.type = 'button'; card.className = 'plaza-card plaza-archive'; card.dataset.archive = p.id;
+      card.setAttribute('aria-haspopup','dialog');
+      card.innerHTML = '<span class="plaza-card-copy"><span class="plaza-type">' + (p.offer ? '群友做过' : '群友想请教') +
+        '</span><strong>' + esc(p.offer || p.seek) + '</strong>' + (p.offer && p.seek ? '<small>想了解 · ' + esc(p.seek) + '</small>' : '') +
+        '</span><span class="plaza-card-foot"><span class="plaza-byline">群友授权分享</span>' + icon('chevron-right') + '</span>';
+      card.onclick = () => {
+        openSheet('<div class="plaza-detail"><span class="match-kicker">社群交流记录 · 经同意整理</span><h2 id="sheetTitle">' +
+          esc(p.offer || p.seek) + '</h2>' + (p.offer ? '<h3>做过的事</h3><p>' + esc(p.offer) + '</p>' : '') +
+          (p.seek ? '<h3>当时想请教</h3><p>' + esc(p.seek) + '</p>' : '') +
+          '<p class="sheet-note">这是一份历史分享，未绑定站内聊天账号。</p><button id="archiveFind" class="match-start">找现在愿意聊的人</button><button type="button" class="talk-link" id="archiveFlag">纠错或申请撤下</button></div>');
+        $('#archiveFlag').onclick = () => {
+          openSheet('<h2 id="sheetTitle">复核这张群友卡</h2><p>' + esc(p.offer || p.seek) + '</p><form id="archiveFlagForm">' +
+            '<label>原因<select name="reason"><option>资料有误</option><option>希望撤下这张卡</option><option>包含隐私</option></select></label>' +
+            '<label>说明（选填）<textarea name="note" rows="2" maxlength="300"></textarea></label>' +
+            '<button class="match-start">提交给管理员</button></form>');
+          const form = $('#archiveFlagForm');
+          form.onsubmit = e => {
+            e.preventDefault();
+            const body = {reason:form.elements.reason.value, note:form.elements.note.value};
+            const send = async () => {
+              await request('archive/' + p.id + '/flag','POST',body);
+              closeSheet(); showToast('已提交复核申请');
+            };
+            withAccount('验证邮箱后提交，申请内容仅管理员可见。', () => run(form.querySelector('button'),send), () => card.click());
+          };
+        };
+        $('#archiveFind').onclick = () => {
+          closeSheet(); liveOnly = true;
+          const term = (p.offer || p.seek).split(/[，、与和或]/)[0].replace(/实习.*$|项目.*$/,'').trim();
+          searchFor(term || p.offer || p.seek, true); input.focus();
+        };
+      };
+      grid.append(card);
+      if (resize) { grid.classList.add('is-flowing'); sizeCards([card]); resize.observe(card); }
+      if (focus && archiveShown === start) card.focus({preventScroll:true});
+      archiveShown++;
+    }
+    icons(); $('#archivePager').hidden = archiveShown >= archiveRows.length;
+  }
+  $('#archiveMore').onclick = () => appendArchive(8,true);
+  function appendFeature(item) {
+    if (!item) return;
+    const card = document.createElement('button');
+    card.type = 'button'; card.className = 'plaza-card plaza-project'; card.setAttribute('aria-haspopup','dialog');
+    card.innerHTML = '<span class="plaza-card-copy"><span class="plaza-type">本人投稿 · 项目手记</span><strong>' +
+      esc(item.projects.map(p => p.title).join('、')) + '</strong>' + chips(item.projects[0].tags.slice(0,2)) +
+      '</span><span class="plaza-card-foot">' + byline(item) + icon('chevron-right') + '</span>';
+    card.onclick = () => {
+      openSheet('<div class="plaza-detail"><span class="match-kicker">本人授权公开的项目手记</span><h2 id="sheetTitle">' +
+        esc(item.name) + '做过的项目</h2>' + item.projects.map(p => '<section class="project-note"><h3>' + esc(p.title) +
+        '</h3><p>' + esc(p.body) + '</p><p class="project-question">可以这样问他<br>' + esc(p.question) + '</p></section>').join('') +
+        (item.recipient_id ? '<button class="match-start" id="featuredAsk">向作者请教</button>' :
+        '<p class="sheet-note">' + (item.own ? '这是你开放给大家阅读的项目手记。' : '这张手记开放阅读，作者暂未开放站内邀约。') + '</p><button type="button" id="featuredSimilar" class="match-start">找做过类似项目的人</button>') + '</div>');
+      const similar = $('#featuredSimilar');
+      if (similar) similar.onclick = () => { closeSheet(); searchFor(item.projects[0].tags[0], true); input.focus(); };
+      const ask = $('#featuredAsk');
+      if (ask) ask.onclick = () => askPerson(item.recipient_id, item.name, item.projects[0].title, item.projects[0].question);
+    };
+    grid.append(card); icons();
+    if (resize) { grid.classList.add('is-flowing'); sizeCards([card]); resize.observe(card); }
+  }
+  function discussionTopics(topics) {
+    const box = $('#communityTopics'), zone = $('#discussionChips');
+    box.hidden = !topics?.length;
+    box.open = false; zone.replaceChildren();
+    for (const t of topics || []) {
+      const button = document.createElement('button'); button.type = 'button'; button.className = 'filter-chip';
+      button.textContent = t.label + ' · ' + t.count; button.onclick = () => { searchFor(t.label); input.focus(); };
+      zone.append(button);
+    }
+  }
   function appendPeople(people) {
     const count = grid.childElementCount;
     grid.insertAdjacentHTML('beforeend', people.map(p => {
@@ -133,6 +209,7 @@
       '<button class="talk-link" data-command="clear">清除搜索</button></div>' : '';
   }
   function emptyHint() {
+    if (liveOnly) return '这里仅列出已开放交流的成员。也可以用标签匹配，看看有没有人做过类似项目。';
     if (q) return '试试更短的词，比如“用户访谈”或“SQL”。';
     return ownTopic ? '你的经验卡已经公开，其他人可以在广场找到你。' : '做过一段项目？写一句你愿意聊的经历，就可以让别人找到你。';
   }
@@ -143,6 +220,7 @@
   function emptyFeed() {
     const title = q ? '暂时没有找到聊这个话题的人' : me?.user ? '暂时还没有其他搭子的经验卡' : '还没有人公开经验卡';
     return '<div class="plaza-empty">' + icon('messages-square') + '<div><strong>' + title + '</strong><p id="plazaEmptyHint">' + emptyHint() + '</p>' +
+      (liveOnly ? '<button type="button" class="talk-link" data-command="match-now">去匹配搭子</button>' : '') +
       (!q && !me?.user ? '<button class="talk-link" id="findMembers" data-command="members">查看向成员开放的经历</button>' : '') + '</div></div>';
   }
   async function loadPage(append = false, manual = false) {
@@ -160,10 +238,16 @@
       const data = await request('plaza?' + params);
       if (seq !== generation) return;
       const seen = new Set(visiblePeople.map(p => p.id));
-      const added = data.people.filter(p => !seen.has(p.id));
+      if (!append) featured = liveOnly ? null : data.featured || null;
+      const added = data.people.filter(p => !seen.has(p.id) && p.id !== featured?.recipient_id);
       visiblePeople.push(...added); appendPeople(added);
+      if (!append) {
+        appendFeature(featured);
+        archiveRows = liveOnly ? [] : data.archive || []; archiveShown = 0; appendArchive(4);
+        discussionTopics(data.discussion_topics);
+      }
       before = data.next_before;
-      feedback.innerHTML = visiblePeople.length ? '<span class="sr-only">已显示 ' + visiblePeople.length + ' 张经验卡</span>' : emptyFeed();
+      feedback.innerHTML = visiblePeople.length || featured || archiveShown ? '<span class="sr-only">已显示 ' + (visiblePeople.length + Number(Boolean(featured)) + archiveShown) + ' 张经验卡</span>' : emptyFeed();
       if (manual && added.length) grid.querySelector('[data-person="' + Number(added[0].id) + '"]').focus();
     } catch {
       if (seq !== generation) return;
@@ -220,8 +304,8 @@
 
   async function home() {
     generation++; before = null; autoPage = true; loadingPage = false; readingCache = new Map();
-    resize?.disconnect(); visiblePeople = []; grid.replaceChildren(); $('#plazaPager').hidden = true;
-    $('#matchPrompt').textContent = me?.user?.profile_complete ? matchIntentSummary(me.user) : '先逛项目经历，也可以按标签匹配。';
+    resize?.disconnect(); featured = null; archiveRows = []; archiveShown = 0; $('#archivePager').hidden = true; discussionTopics([]); visiblePeople = []; grid.replaceChildren(); $('#plazaPager').hidden = true;
+    $('#matchPrompt').textContent = me?.user?.profile_complete ? matchIntentSummary(me.user) : '找一个做过这件事的人，聊聊项目里真实的一天。';
     $('#questionJob').innerHTML = jobLink(job);
     $('#topicTitle').textContent = q ? '能聊这个问题的人' : '大家愿意聊的经验';
     if (sharedKey) renderShared(sharedKey); else $('#sharedQuestion').replaceChildren();
@@ -229,7 +313,8 @@
     readingBoxes.forEach(box => { delete box.dataset.loaded; loadReading(box); });
     await loadPage();
   }
-  function searchFor(value) {
+  function searchFor(value, onlyLive = false) {
+    liveOnly = onlyLive;
     q = value.trim(); input.value = q;
     home();
   }
@@ -489,6 +574,7 @@
     }
     if (b.dataset.command === 'members') withAccount('验证邮箱后查看仅向成员开放的经历。', home);
     if (b.dataset.command === 'reload') home();
+    if (b.dataset.command === 'match-now') recommendations();
     if (b.dataset.command === 'reading') loadReading(b.closest('.plaza-disclosure'));
     if (b.dataset.command === 'clear') { clearSearch(); home(); input.focus(); }
     if (b.dataset.command === 'keep' || b.dataset.command === 'share') run(b, () => saveQuestion(q, job, b.dataset.command === 'share'));

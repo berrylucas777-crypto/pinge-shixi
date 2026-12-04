@@ -10,7 +10,11 @@ from .intent import infer_tags
 from .jobs import PUBLIC
 
 
+Kind = Literal['work', 'interview']
+
+
 class ExperienceBody(BaseModel):
+    kind: Kind = 'work'
     role_title: str = Field(default='', max_length=100)
     year: int
     body: str = Field(min_length=20, max_length=1600)
@@ -49,7 +53,7 @@ def create_router(current_user, data_admin, rate_limit):
         ) + ')' if terms else ''
         with connect() as conn:
             notes = conn.execute(
-                "SELECT id,company,category,role_title,year,body FROM job_experiences WHERE status='published'" +
+                "SELECT id,company,category,role_title,year,body FROM job_experiences WHERE status='published' AND kind='work'" +
                 condition + " ORDER BY year DESC,id DESC LIMIT 24", terms
             ).fetchall()
             # Give different directions room in the small home-page selection.
@@ -65,24 +69,26 @@ def create_router(current_user, data_admin, rate_limit):
             """).fetchall()
         return {'notes': [dict(row) for row in notes], 'jobs': [dict(row) for row in jobs]}
 
+    def rows_for(conn, job_id, kind, user_id=None):
+        job = _job(conn, job_id)
+        # A similarly named team's interview is not evidence about this opening.
+        scope, params = ('job_id=?', [job_id]) if kind == 'interview' else (
+            'company=? AND category=?', [job['company'], job['category']])
+        visibility = "status='published'" if user_id is None else 'user_id=?'
+        return conn.execute(f"SELECT * FROM job_experiences WHERE kind=? AND {scope} AND {visibility} "
+                            "ORDER BY year DESC,id DESC LIMIT 100",
+                            [kind, *params, *([] if user_id is None else [user_id])]).fetchall()
+
     @router.get('/api/jobs/{job_id}/experiences')
-    def experiences(job_id: str):
+    def experiences(job_id: str, kind: Kind = 'work'):
         with connect() as conn:
-            job = _job(conn, job_id)
-            rows = conn.execute(
-                "SELECT * FROM job_experiences WHERE company=? AND category=? AND status='published' ORDER BY year DESC,id DESC LIMIT 100",
-                (job['company'], job['category']),
-            ).fetchall()
-        return {'experiences': [_public(row) for row in rows], 'scope': 'company_category'}
+            rows = rows_for(conn, job_id, kind)
+        return {'experiences': [_public(row) for row in rows], 'scope': 'job' if kind == 'interview' else 'company_category'}
 
     @router.get('/api/jobs/{job_id}/experiences/mine')
-    def my_experiences(job_id: str, user=Depends(current_user)):
+    def my_experiences(job_id: str, kind: Kind = 'work', user=Depends(current_user)):
         with connect() as conn:
-            job = _job(conn, job_id)
-            rows = conn.execute(
-                'SELECT * FROM job_experiences WHERE user_id=? AND company=? AND category=? ORDER BY id DESC',
-                (user['id'], job['company'], job['category']),
-            ).fetchall()
+            rows = rows_for(conn, job_id, kind, user['id'])
         return {'experiences': [{**_public(row), 'status': row['status']} for row in rows]}
 
     @router.post('/api/jobs/{job_id}/experiences')
@@ -90,13 +96,13 @@ def create_router(current_user, data_admin, rate_limit):
         if not body.confirmed:
             raise HTTPException(400, '请确认这是本人经历，且不含他人隐私或未公开业务信息')
         if not 2000 <= body.year <= datetime.now().year or len(body.body.strip()) < 20:
-            raise HTTPException(400, '请填写真实经历年份及至少 20 字的工作内容')
+            raise HTTPException(400, '请填写真实经历年份及至少 20 字的亲身经历')
         rate_limit(f"experience:{user['id']}", 5, 86400)
         with connect() as conn:
             job = _job(conn, job_id)
             cursor = conn.execute(
-                'INSERT INTO job_experiences(user_id,company,category,role_title,year,body) VALUES(?,?,?,?,?,?)',
-                (user['id'], job['company'], job['category'], body.role_title.strip() or job['title'][:100], body.year, body.body.strip()),
+                'INSERT INTO job_experiences(user_id,company,category,role_title,year,body,kind,job_id) VALUES(?,?,?,?,?,?,?,?)',
+                (user['id'], job['company'], job['category'], body.role_title.strip() or job['title'][:100], body.year, body.body.strip(), body.kind, job_id),
             )
             row = conn.execute('SELECT * FROM job_experiences WHERE id=?', (cursor.lastrowid,)).fetchone()
         return {'experience': {**_public(row), 'status': row['status']}}
@@ -134,7 +140,7 @@ def create_router(current_user, data_admin, rate_limit):
             items = []
             for row in rows:
                 reports = conn.execute('SELECT reason,COUNT(*) n FROM job_experience_reports WHERE experience_id=? AND resolved=0 GROUP BY reason', (row['id'],)).fetchall()
-                items.append({**_public(row), 'company': row['company'], 'category': row['category'], 'status': row['status'],
+                items.append({**_public(row), 'kind': row['kind'], 'company': row['company'], 'category': row['category'], 'status': row['status'],
                               'reports': [dict(report) for report in reports]})
         return {'experiences': items}
 

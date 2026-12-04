@@ -397,3 +397,36 @@ details[open] > summary > .read-chevron, .public-note[open] summary > svg { tran
 #guestMatchHint { margin:0; font-size:14px; line-height:1.65; color:#4e6672; }
 .guest-match-actions { display:flex; align-items:center; flex-wrap:wrap; gap:6px 16px; margin-top:16px; }
 #guestMatchError:empty { display:none; }
+
+/* The plaza uses the same cool paper, sky blue and ink as discovery. */
+.match-entry.plaza-intro { padding:clamp(21px,3vw,36px) clamp(16px,3.6vw,40px); margin-bottom:17px; border-color:#cddfeb; background:linear-gradient(110deg,#dfedf9,#f3f8fc 80%); border-radius:18px; }
+.plaza-intro .match-kicker {color:#325e7d}
+.plaza-intro h1 {margin:7px 0 5px; color:#172c40; font-size:clamp(29px,4.2vw,45px); line-height:1.15}
+.plaza-intro p {color:#425c71;font-size:clamp(13px,1.55vw,16px)}
+.plaza-intro .match-start,.survey-controls .match-start {background:#21394d;border-color:#21394d}
+.community-lead {font-weight:650;color:#273f51}
+.community-pact {margin:17px 0 20px;border-top:1px solid #d9e3e9}
+.community-pact h3 {margin:15px 0 10px;font-size:17px}
+.community-pact dl,.community-pact dd {margin:0}.community-pact dt {font-weight:650;margin:12px 0 3px}
+.community-pact dd,.project-note p {color:#455c6c;line-height:1.65;font-size:14px}
+.plaza-project .plaza-type {color:#326581}.plaza-project .plaza-card-foot {background:#eff5fa}
+.project-note {padding:8px 0 12px;border-bottom:1px solid #dce5eb}.project-note h3 {color:#213e52;font-size:17px;margin:6px 0}
+.project-note .project-question {margin-top:8px;padding-left:9px;border-left:2px solid #abc9df;color:#44657d}
+.archive-topics {margin-top:14px}.archive-topics[hidden]{display:none}
+#discussionChips {display:flex;flex-wrap:wrap;gap:6px}
+.job-intents {grid-template-columns:repeat(3,minmax(0,1fr))}
+.job-intents button {min-width:0}.interview-notes {margin:0;border:0}
+@media(max-width:480px){.job-intents button{align-items:start;flex-direction:column}.job-intents small{line-height:1.35}.match-entry.plaza-intro{gap:8px}.plaza-intro p{display:block}}
+.plaza-archive .plaza-card-copy small {font-size:12px;color:#526978;line-height:1.55}
+.plaza-archive .plaza-card-foot {background:#f7f8fa}
+#resumeImport form:not([hidden]),#resumeReview:not([hidden]){display:grid;gap:10px}
+#resumeImport fieldset{margin:0;padding:8px 0;border:0}
+#resumeImport legend,#resumeImport label[for]{font-weight:650;font-size:14px;color:#263b4a}
+#resumeSelect fieldset label{display:inline-flex;align-items:center;gap:5px;margin:4px 15px 3px 0}
+#resumeSelect input[type=file]{width:100%;font:inherit;font-size:14px;padding:10px 0}
+#resumeImport small,#resumeImport .sheet-note{color:#526777;font-size:13px;margin:0}
+#resumeImport :is([hidden]){display:none}
+#resumeReview h3{margin:2px 0}#resumeSummary{width:100%;padding:8px;border:1px solid #adc2d2;border-radius:8px;font:inherit;resize:vertical}
+.resume-actions,.resume-chips{display:flex;flex-wrap:wrap;gap:6px}.resume-actions{align-items:center;justify-content:space-between}
+.resume-chips .filter-chip[aria-pressed=true]{background:#e2f0f8;color:#185b83;border-color:#abcbdc}
+#resumeState:not(:empty){margin:10px 0 0;color:#70451d;font-size:14px}

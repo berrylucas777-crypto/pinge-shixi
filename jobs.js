@@ -133,7 +133,7 @@
     const paragraphs = j.description.split(/\n\n+/).filter(Boolean);
     const paragraphHtml = rows => rows.map(p=>`<p>${esc(p)}</p>`).join('');
     detail.innerHTML = `<button id="jobDetailClose" class="detail-close">${icon('chevron-left')}返回岗位列表</button><div class="detail-scroll"><div class="detail-topline"><div class="detail-company">${mark(j)}${esc(j.company)}</div><span class="job-tag">${!j.active ? '原站已下架' : j.recent === 0 ? '待官网核对' : '官网公开岗位'}</span></div><h2 id="jobDetailTitle">${esc(j.title)}</h2><div class="detail-facts"><span>${icon('map-pin')}${esc(j.location)}</span><span>${icon('briefcase-business')}${esc(kinds[j.kind] || '其他类型')}</span>${j.remote ? `<span>${icon('laptop')}远程</span>` : ''}</div><section id="jobExperiences" class="job-experiences" aria-label="实际工作经历" data-job-id="${esc(j.id)}"><p class="experience-muted">正在读取工作经历…</p></section><div class="description-heading"><h3>企业 JD</h3><span>来自招聘官网</span></div><div class="job-description">${paragraphHtml(paragraphs.slice(0,5)) || '<p>完整职位要求请查看原站。</p>'}${paragraphs.length>5 ? `<details><summary>展开完整岗位介绍</summary>${paragraphHtml(paragraphs.slice(5))}</details>` : ''}</div><div class="detail-source">来源：${esc(j.company)} 招聘页 · ${date(j.checked_at)} 读取<br />薪资、资格及截止日期以企业原站为准。</div></div><div class="detail-actions">${j.active ? `<a class="apply-link" href="${esc(j.url)}" target="_blank" rel="noopener noreferrer">${j.recent === 0 ? '去官网核对' : '原站申请'}${icon('arrow-up-right')}</a>` : '<span class="job-tag">该岗位已结束招聘</span>'}<button id="detailSave" class="icon-command" aria-label="${s.saved ? '取消收藏' : '收藏岗位'}" title="${s.saved ? '取消收藏' : '收藏岗位'}" aria-pressed="${Boolean(s.saved)}">${icon(s.saved ? 'bookmark-check' : 'bookmark')}</button><button id="detailShare" class="icon-command" aria-label="复制岗位链接" title="复制岗位链接">${icon('share-2')}</button><label class="stage-select"><select id="applicationStage" aria-label="投递进展">${Object.entries(stages).map(([key,label])=>`<option value="${key}" ${s.stage===key?'selected':''}>${label}</option>`).join('')}</select></label></div>`;
-    if (j.source === 'bytedance') window.PingoPartners.jobPanel(detail, j, closeDetail, openDetail);
+    if (j.source === 'bytedance') window.PingoPartners.jobPanel(detail, j, closeDetail, openDetail, region => loadExperiences(j, 'interview', region));
     detail.classList.add('has-content');
     detail.querySelector('.detail-close').onclick = closeDetail;
     document.querySelector('#detailSave').onclick = () => action(j.id,{saved:!s.saved});
@@ -145,38 +145,44 @@
     };
     if (dialog.open || destination === 'saved' && !matchMedia('(max-width:720px)').matches) loadExperiences(j);
   }
-  async function loadExperiences(j) {
-    const region = detail.querySelector('#jobExperiences');
+  async function loadExperiences(j, kind = 'work', region = detail.querySelector('#jobExperiences')) {
+    const interview = kind === 'interview';
+    const suffix = interview ? '?kind=interview' : '';
+    const draftKey = kind + '/' + j.id;
+    const reload = () => {
+      const current = detail.querySelector(interview ? '.interview-notes' : '#jobExperiences');
+      return loadExperiences(j, kind, current);
+    };
     if (!j || !region || region.dataset.jobId !== j.id) return;
     try {
       const [publicData, ownData] = await Promise.all([
-        api('/api/jobs/' + encodeURIComponent(j.id) + '/experiences'),
-        me?.user ? api('/api/jobs/' + encodeURIComponent(j.id) + '/experiences/mine') : Promise.resolve({experiences: []})
+        api('/api/jobs/' + encodeURIComponent(j.id) + '/experiences' + suffix),
+        me?.user ? api('/api/jobs/' + encodeURIComponent(j.id) + '/experiences/mine' + suffix) : Promise.resolve({experiences: []})
       ]);
       if (!region.isConnected) return;
       const own = ownData.experiences;
       const statuses = {pending: '待审核', published: '已公开', rejected: '未通过 / 已下架'};
       const entries = publicData.experiences.concat(own.filter(e => e.status !== 'published'));
-      region.innerHTML = '<div class="experience-heading"><h3>实际工作经历</h3><span>' + publicData.experiences.length + ' 条公开经历</span></div>' +
-        '<p class="experience-muted">同公司 · 同方向的本人自述，未核验任职。不代表当前团队或这份 JD 的实际情况。</p>' +
+      region.innerHTML = '<div class="experience-heading"><h3>' + (interview ? '这个岗位的面经' : '实际工作经历') + '</h3><span>' + publicData.experiences.length + ' 条公开经历</span></div>' +
+        '<p class="experience-muted">' + (interview ? '来自面过这个岗位的人。轮次和问题可能随团队、时间变化。' : '同公司 · 同方向的本人自述，未核验任职。不代表当前团队或这份 JD 的实际情况。') + '</p>' +
         (entries.length ? entries.map(e => {
           const mine = own.find(row => row.id === e.id);
           return '<article class="experience-entry"><div class="experience-meta"><strong>' + esc(e.role_title) + '</strong><span>' + e.year + ' 年 · ' + (mine ? statuses[mine.status] : '本人自述') + '</span></div>' +
             '<p class="experience-body">' + esc(e.body) + '</p>' +
             (mine ? '<button class="experience-withdraw text-button" data-experience-id="' + e.id + '">撤回这条经历</button>' :
               '<details class="experience-report"><summary>举报</summary><form data-report-id="' + e.id + '"><select aria-label="举报原因"><option>包含隐私或机密</option><option>疑似虚假经历</option><option>攻击或广告</option><option>其他问题</option></select><button type="submit">提交举报</button></form></details>') + '</article>';
-        }).join('') : '<p class="experience-empty">还没有这类工作的经历分享。当前只能参考企业 JD，不将招聘描述当作实际工作结论。</p>') +
-        '<details class="experience-editor"><summary>我做过，写一条</summary><form id="experienceForm">' +
+        }).join('') : '<p class="experience-empty">' + (interview ? '这个岗位还没有已公开的面经。面过的话，欢迎留下你最想提前知道的一件事。' : '还没有这类工作的经历分享。当前只能参考企业 JD，不将招聘描述当作实际工作结论。') + '</p>') +
+        '<details class="experience-editor"><summary>' + (interview ? '我面过，写一条面经' : '我做过，写一条') + '</summary><form class="experience-form" id="' + (interview ? 'interviewForm' : 'experienceForm') + '">' +
         '<div class="experience-fields"><label>当时的岗位<input name="role_title" maxlength="100" value="' + esc(j.title.slice(0,100)) + '"></label>' +
         '<label>经历年份<select name="year" aria-label="经历年份">' + Array.from({length: new Date().getFullYear() - 1999}, (_,i) => new Date().getFullYear() - i).map(y => '<option>' + y + '</option>').join('') + '</select></label></div>' +
-        '<label>实际上做了什么<textarea name="body" rows="3" minlength="20" maxlength="1600" required placeholder="比如：日常主要做什么；与 JD 有什么落差；入职前最该问清哪件事。"></textarea></label>' +
+        '<label>' + (interview ? '哪一轮，你被问到了什么？' : '实际上做了什么') + '<textarea name="body" rows="3" minlength="20" maxlength="1600" required placeholder="' + (interview ? '可以聊聊项目被追问的细节、你的准备和复盘。请勿分享保密题目。' : '比如，日常主要做什么？入职前最该问清哪件事？') + '"></textarea></label>' +
         '<label class="experience-consent"><input name="confirmed" type="checkbox" required>这是本人经历，不含他人隐私、客户资料或未公开业务信息</label>' +
         '<p class="experience-muted">公开时不显示姓名和邮箱；具体经历仍可能让熟人识别你。内容审核不等于任职核验，提交后可撤回。</p>' +
         '<button class="experience-submit" type="submit">' + icon('send') + '提交审核</button></form></details>' +
         '<p class="experience-feedback" role="status"></p>';
       const editor = region.querySelector('.experience-editor');
-      const form = region.querySelector('#experienceForm');
-      const draft = experienceDrafts.get(j.id);
+      const form = region.querySelector('.experience-form');
+      const draft = experienceDrafts.get(draftKey);
       if (draft) {
         for (const [key, value] of Object.entries(draft)) {
           if (form.elements[key]) {
@@ -186,7 +192,7 @@
         }
         editor.open = Boolean(draft.open);
       }
-      const captureDraft = () => experienceDrafts.set(j.id, {
+      const captureDraft = () => experienceDrafts.set(draftKey, {
         role_title: form.elements.role_title.value, year: form.elements.year.value,
         body: form.elements.body.value, confirmed: form.elements.confirmed.checked, open: editor.open
       });
@@ -195,15 +201,15 @@
       form.onsubmit = event => {
         event.preventDefault();
         captureDraft();
-        const payload = {role_title:form.elements.role_title.value, year:Number(form.elements.year.value),
+        const payload = {kind, role_title:form.elements.role_title.value, year:Number(form.elements.year.value),
           body:form.elements.body.value, confirmed:form.elements.confirmed.checked};
         performJobWrite('验证邮箱后提交这段经历，审核通过后匿名展示。', async () => {
           const button = form.querySelector('button[type=submit]');
           button.disabled = true;
           try {
             await api('/api/jobs/' + encodeURIComponent(j.id) + '/experiences', {method:'POST',body:JSON.stringify(payload)});
-            experienceDrafts.delete(j.id);
-            await loadExperiences(j);
+            experienceDrafts.delete(draftKey);
+            await reload();
             showToast('已提交审核，暂未公开');
           } catch (error) { region.querySelector('.experience-feedback').textContent = error.message; }
           finally { button.disabled = false; }
@@ -214,7 +220,7 @@
         button.disabled = true;
         try {
           await api('/api/job-experiences/' + button.dataset.experienceId, {method:'DELETE'});
-          await loadExperiences(j);
+          await reload();
           showToast('经历已撤回');
         } catch (error) { region.querySelector('.experience-feedback').textContent = error.message; button.disabled = false; }
       });
@@ -235,8 +241,8 @@
       icons();
     } catch (error) {
       if (!region.isConnected) return;
-      region.innerHTML = '<p class="experience-muted">工作经历暂时无法读取。</p><button class="text-button" id="retryExperiences">重新读取</button>';
-      region.querySelector('button').onclick = () => loadExperiences(j);
+      region.innerHTML = '<p class="experience-muted">' + (interview ? '面经' : '工作经历') + '暂时无法读取。</p><button class="text-button">重新读取</button>';
+      region.querySelector('button').onclick = reload;
     }
   }
   function focusCard() {

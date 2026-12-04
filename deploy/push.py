@@ -23,6 +23,11 @@ UPLOAD = [
     "assets/partners.js",
     "server/intent.py",
     "server/project_tags.py",
+    "assets/resume.js",
+    "server/resumes.py",
+    "server/resume_worker.py",
+    "server/community.py",
+    "server/community_archive.json",
     "assets/project-tags.js",
     "assets/match-preview.js",
     "server/exchanges.py",
@@ -126,6 +131,9 @@ def main():
             f"DATA_ADMIN_EMAILS={prod.get('DATA_ADMIN_EMAILS', '').strip()}",
             "SMTP_HOST=smtpdm.aliyun.com",
             "SMTP_PORT=465",
+            f"ARK_API_KEY={(prod.get('ARK_API_KEY') or '').strip()}",
+            f"ARK_RESUME_MODEL={(prod.get('ARK_RESUME_MODEL') or 'doubao-seed-2-1-turbo-260628').strip()}",
+            f"PLAZA_AUTHOR_EMAIL={(prod.get('PLAZA_AUTHOR_EMAIL') or '').strip()}",
             "SMTP_USER=no-reply@seu-link.fit",
             f"SMTP_PASSWORD={prod.get('SMTP_PASSWORD', '').strip()}",
             "SMTP_FROM=拼个实习 <no-reply@seu-link.fit>",
@@ -149,6 +157,7 @@ def main():
         sftp.put(str(local), remote)
 
     with sftp.file(f"{REMOTE}/.env", "w") as handle:
+        sftp.chmod(f"{REMOTE}/.env", 0o600)
         handle.write(remote_env)
     with sftp.file("/etc/nginx/sites-available/shixi.seu-link.fit.conf", "w") as handle:
         handle.write(NGINX.strip() + "\n")

@@ -47,7 +47,7 @@ def create_router(current_user):
             # Page narrow IDs before fetching descriptions, including on the last page of a large catalog.
             rows = conn.execute("WITH page AS (SELECT j.id FROM jobs j" + where + ' ORDER BY ' + order +
                 " LIMIT ? OFFSET ?) SELECT j.*,COALESCE(e.n,0) experience_count FROM page JOIN jobs j ON j.id=page.id"
-                " LEFT JOIN (SELECT company,category,COUNT(*) n FROM job_experiences WHERE status='published'"
+                " LEFT JOIN (SELECT company,category,COUNT(*) n FROM job_experiences WHERE status='published' AND kind='work'"
                 " GROUP BY company,category) e ON e.company=j.company AND e.category=j.category ORDER BY " + order,
                 [*values, limit, offset]).fetchall()
             runs = {r['source']: dict(r) for r in conn.execute(

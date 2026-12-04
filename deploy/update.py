@@ -1,5 +1,6 @@
 from pathlib import Path
 import subprocess
+import secrets
 
 import paramiko
 from dotenv import dotenv_values
@@ -21,6 +22,11 @@ UPLOAD = [
     "assets/partners.js",
     "server/intent.py",
     "server/project_tags.py",
+    "assets/resume.js",
+    "server/resumes.py",
+    "server/resume_worker.py",
+    "server/community.py",
+    "server/community_archive.json",
     "assets/project-tags.js",
     "assets/match-preview.js",
     "server/exchanges.py",
@@ -105,6 +111,10 @@ def main():
         "JEV_API_KEY": (prod.get("JEV_API_KEY") or "").strip(),
         "JEV_MODEL": (prod.get("JEV_MODEL") or "jev-latest").strip() or "jev-latest",
     }
+    optional_keys = ("ARK_API_KEY", "ARK_RESUME_MODEL", "PLAZA_AUTHOR_EMAIL")
+    for key in optional_keys:
+        if (prod.get(key) or "").strip():
+            patch[key] = prod[key].strip()
     if not patch["JEV_API_KEY"]:
         raise SystemExit("missing JEV_API_KEY")
 
@@ -127,9 +137,10 @@ def main():
         print("upload", rel)
         sftp.put(str(local), remote)
 
-    with sftp.file("/tmp/pingo-env-patch.env", "w") as handle:
-        handle.write("\n".join(f"{key}={patch[key]}" for key in ENV_KEYS) + "\n")
-    sftp.chmod("/tmp/pingo-env-patch.env", 0o600)
+    patch_path = "/tmp/pingo-env-" + secrets.token_hex(16)
+    with sftp.file(patch_path, "wx") as handle:
+        sftp.chmod(patch_path, 0o600)
+        handle.write("\n".join(f"{key}={patch[key]}" for key in (*ENV_KEYS, *optional_keys) if key in patch) + "\n")
     sftp.close()
 
     run(
@@ -137,7 +148,7 @@ def main():
         "python3 - <<'PY'\n"
         "from pathlib import Path\n"
         "p = Path('/opt/pingshixi/.env')\n"
-        "patch_path = Path('/tmp/pingo-env-patch.env')\n"
+        f"patch_path = Path({patch_path!r})\n"
         "patch = {}\n"
         "for line in patch_path.read_text(encoding='utf-8').splitlines():\n"
         "    if '=' in line:\n"

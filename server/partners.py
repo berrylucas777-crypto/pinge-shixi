@@ -5,6 +5,7 @@ from typing import Literal, Optional
 from fastapi import Depends, Header, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
+from . import community
 from . import plaza
 from .db import connect
 from .intent import topic_overlap
@@ -140,7 +141,14 @@ def mount(router, current_user, rate_limit, entry):
             # A card reached from a saved job question must also accept that job's invitation.
             accepts_job = (lambda topic, evidence: experience_score(title, topic)[0] or
                            experience_score(title, evidence)[0]) if title else None
-            return plaza.browse(conn, user["id"] if user else 0, display_name, before, limit, q.strip(), accepts_job)
+            uid = user["id"] if user else 0
+            result = plaza.browse(conn, uid, display_name, before, limit, q.strip(), accepts_job)
+            if before is None and not job_id:
+                result["featured"] = community.edition(conn, q, uid)
+                result["archive"] = community.archive(conn, q)
+                if not q.strip():
+                    result["discussion_topics"] = [{"label": tag, "count": n} for tag, n in community.TOPICS]
+            return result
 
     @router.get("/jobs/{job_id}/people")
     def candidates(job_id: str, purpose: Purpose = "consult", user=Depends(optional_user)):

@@ -261,6 +261,16 @@ CREATE TABLE IF NOT EXISTS job_sync_runs (
 );
 CREATE INDEX IF NOT EXISTS idx_jobs_active ON jobs(active, updated_at);
 
+CREATE TABLE IF NOT EXISTS hidden_archive_cards (
+  card_id INTEGER PRIMARY KEY
+);
+CREATE TABLE IF NOT EXISTS archive_flags (
+  card_id INTEGER NOT NULL,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  reason TEXT NOT NULL,
+  note TEXT NOT NULL DEFAULT '',
+  PRIMARY KEY(card_id,user_id)
+);
 CREATE TABLE IF NOT EXISTS job_experiences (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -286,6 +296,7 @@ CREATE TABLE IF NOT EXISTS job_experience_reports (
 """
 
 MIGRATIONS = {
+    "job_experiences": {"kind": "TEXT NOT NULL DEFAULT 'work'", "job_id": "TEXT NOT NULL DEFAULT ''"},
     "job_experience_reports": {"resolved": "INTEGER NOT NULL DEFAULT 0"},
     "jobs": {"kind": "TEXT NOT NULL DEFAULT 'intern'", "region": "TEXT NOT NULL DEFAULT 'other'"},
     "job_sync_runs": {"complete": "INTEGER NOT NULL DEFAULT 1", "reported_total": "INTEGER",
@@ -349,6 +360,7 @@ def init_db() -> None:
             "SELECT 1 FROM sqlite_master WHERE type='table' AND name='job_portal_listings'").fetchone()
         conn.executescript(SCHEMA)
         _add_missing_columns(conn)
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_interview_job ON job_experiences(job_id,kind,status)")
         if legacy_jobs:
             # Older releases only imported internships from the campus portal.
             conn.execute("INSERT OR IGNORE INTO job_portal_listings SELECT 'campus',id FROM jobs WHERE source='bytedance' AND active=1")
