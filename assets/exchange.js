@@ -9,7 +9,7 @@
   const input = $('#talkQuestion');
   const stateNames = {pending:'待回复', chatting:'站内聊天', closed:'对话已结束', accepted:'已同意约聊', written:'已文字回复', declined:'这次不方便', historical:'以前的联系'};
   let q = '', job = null, pending = null, generation = 0, accountRevision = 0;
-  let entries = [], saved = [], signals = [], ownTopic = '', visiblePeople = [];
+  let contactRequests = [], entries = [], saved = [], signals = [], ownTopic = '', visiblePeople = [];
   let sharedKey = new URLSearchParams(location.search).get('ask');
   let inboxFilter = 'all', suggested = [], lastInboxPaint = '', inboxVersion = null, mineSequence = 0;
 
@@ -31,7 +31,7 @@
 
   function reset() {
     accountRevision++; suggested = []; lastInboxPaint = ''; inboxVersion = null; window.PingoPartners?.reset();
-    pending = null; entries = []; saved = []; signals = []; ownTopic = ''; inboxFilter = 'all'; visiblePeople = [];
+    pending = null; contactRequests = []; entries = []; saved = []; signals = []; ownTopic = ''; inboxFilter = 'all'; visiblePeople = [];
     $('#incomingCount').classList.add('is-hidden');
     $('#talkInbox').replaceChildren(); syncPublisher(); clearSearch();
   }
@@ -50,8 +50,9 @@
   async function loadMine() {
     if (!me?.user) return;
     const revision = accountRevision, seq = ++mineSequence;
-    const data = await api('/api/talk/mine');
+    const [data, contactData] = await Promise.all([api('/api/talk/mine'), request('contact-requests')]);
     if (revision !== accountRevision || seq !== mineSequence) return;
+    contactRequests = contactData.requests;
     entries = data.exchanges; saved = data.questions; signals = data.job_intents || []; ownTopic = data.topic; syncPublisher();
     const count = entries.reduce((sum,e) => sum + e.unread + Number(e.incoming && e.status === 'pending'), 0);
     const badge = $('#incomingCount');
@@ -113,6 +114,36 @@
     cards.sort((a,b) => Number(b.dataset.personRank || 0) - Number(a.dataset.personRank || 0));
     cards.forEach(c => grid.append(c));
   }
+  const contactStatus = row => ({pending:'等待后台获取',provided:'已获取联系方式',unavailable:'暂未取得联系方式',cancelled:'已撤回'})[row.status];
+  function showContactRequest(row) {
+    openSheet('<div class="plaza-detail"><span class="match-kicker">联系进度</span><h2 id="sheetTitle">' + esc(row.name) +
+      '</h2>' + positionDetails(row.positions) + '<p class="contact-progress" role="status">' + esc(contactStatus(row)) + '</p>' +
+      (row.status === 'pending' ? '<p>申请已进入后台，等待人工获取。取得本人同意后会在这里提供联系方式。</p>' : '') +
+      (row.contact ? '<section class="person-contact-result"><h3>' + esc(row.channel) + '</h3><p id="contactValue">' + esc(row.contact) +
+        '</p><button type="button" class="talk-link" id="copyPersonContact">复制联系方式</button></section>' : '') +
+      (row.reply ? '<h3>后台回复</h3><p>' + esc(row.reply) + '</p>' : '') +
+      '<button type="button" id="refreshPersonContact" class="match-start">刷新进度</button>' +
+      (row.status === 'pending' ? '<button type="button" id="cancelPersonContact" class="talk-link">撤回申请</button>' : '') + '</div>');
+    const copy = $('#copyPersonContact');
+    if (copy) copy.onclick = async () => { try {await navigator.clipboard.writeText(row.contact);showToast('已复制');} catch {showToast('请长按号码复制');} };
+    $('#refreshPersonContact').onclick = e => run(e.currentTarget, async () => {
+      await loadMine(); const current = contactRequests.find(r => r.id === row.id); if (current) showContactRequest(current);
+    });
+    const cancel = $('#cancelPersonContact');
+    if (cancel) cancel.onclick = e => run(e.currentTarget, async () => {
+      await request('contact-requests/' + row.id,'DELETE'); await loadMine();
+      showContactRequest(contactRequests.find(r => r.id === row.id));
+    });
+  }
+  function requestPersonContact(p, back) {
+    const submit = async () => {
+      const data = await request('archive/' + p.id + '/contact-request','POST',{
+        message:'我对' + p.name + (p.positions?.[0]?.company ? '在' + p.positions[0].company : '') +
+          '的经历感兴趣，希望获得本人同意后交流业务经验，线上聊或喝咖啡都可以。'});
+      closeSheet(); await go('talks'); showContactRequest(data.request);
+    };
+    withAccount('验证邮箱后，为你向后台申请这位本人的联系方式。', submit, back);
+  }
   function appendArchive(n, focus = false) {
     const start = archiveShown, batch = archiveRows.slice(start, start + n);
     for (const p of batch) {
@@ -124,10 +155,18 @@
         (p.offer ? '<span class="person-excerpt">' + esc(p.offer) + '</span>' : '') +
         '</span><span class="plaza-card-foot"><span class="plaza-byline">社群成员</span><span>查看经历</span></span>';
       card.onclick = () => {
-        openSheet('<div class="plaza-detail"><span class="match-kicker">社群成员 · 经历自述</span><h2 id="sheetTitle">' +
-          esc(p.name) + '</h2>' + positionDetails(p.positions) + (p.offer ? '<h3>做过的事</h3><p>' + esc(p.offer) + '</p>' : '') +
-          (p.seek ? '<h3>当时想交流的方向</h3><p>' + esc(p.seek) + '</p>' : '') +
-          '<p class="sheet-note">这是一份历史分享，未绑定站内聊天账号。</p><button id="archiveFind" class="match-start">找现在愿意聊的人</button><button type="button" class="talk-link" id="archiveFlag">纠错或申请撤下</button></div>');
+        openSheet('<div class="plaza-detail person-profile"><div class="person-profile-head"><span class="person-avatar" aria-hidden="true">' +
+          esc(Array.from(p.name).slice(0,2).join('')) + '</span><div><span class="match-kicker">社群成员 · 经历自述</span><h2 id="sheetTitle">' +
+          esc(p.name) + '</h2></div></div>' + positionDetails(p.positions) +
+          (p.city ? '<p class="person-city">' + icon('map-pin') + esc(p.city) + '</p>' : '') +
+          (p.highlights?.length ? '<section class="person-experience"><h3>这段经历能聊什么</h3><div class="person-experience-list">' +
+            p.highlights.map(h => '<p>' + icon('check') + '<span>' + esc(h) + '</span></p>').join('') + '</div></section>' :
+            p.offer ? '<h3>经历介绍</h3><p>' + esc(p.offer) + '</p>' : '') +
+          (p.seek ? '<section class="person-exchange"><h3>TA 也想认识</h3><p>' + esc(p.seek) + '方向的人，欢迎交换各自做过的事。</p></section>' : '') +
+          '<div class="person-contact-action"><p><strong>暂无联系方式</strong><span>可以发给后台人工获取，进度保存在“我的搭子”。</span></p>' +
+          '<button id="archiveContact" class="match-start">请后台帮我获取</button></div>' +
+          '<button type="button" class="talk-link" id="archiveFlag">纠错或申请撤下</button></div>');
+        $('#archiveContact').onclick = e => run(e.currentTarget, () => requestPersonContact(p, () => card.click()));
         $('#archiveFlag').onclick = () => {
           openSheet('<h2 id="sheetTitle">复核这张群友卡</h2><p>' + esc(p.offer || p.seek) + '</p><form id="archiveFlagForm">' +
             '<label>原因<select name="reason"><option>资料有误</option><option>希望撤下这张卡</option><option>包含隐私</option></select></label>' +
@@ -144,11 +183,7 @@
             withAccount('验证邮箱后提交，申请内容仅管理员可见。', () => run(form.querySelector('button'),send), () => card.click());
           };
         };
-        $('#archiveFind').onclick = () => {
-          closeSheet(); liveOnly = true;
-          const term = (p.offer || p.seek).split(/[，、与和或]/)[0].replace(/实习.*$|项目.*$/,'').trim();
-          searchFor(term || p.offer || p.seek, true); input.focus();
-        };
+
       };
       grid.append(card);
       if (resize) { grid.classList.add('is-flowing'); sizeCards([card]); resize.observe(card); }
@@ -171,9 +206,10 @@
         '<details class="person-other-projects"><summary>其他项目经历</summary>' + item.projects.filter(p => p.title !== 'Soul 群聊 AI 助手').map(p =>
           '<section class="project-note"><h3>' + esc(p.title) + '</h3><p>' + esc(p.body) + '</p></section>').join('') + '</details>' +
         (item.recipient_id ? '<button class="match-start" id="featuredAsk">私信约聊</button><p class="sheet-note">先打个招呼，再一起商量线上聊或喝咖啡。</p>' :
-        '<p class="sheet-note">' + (item.own ? '这是你开放给大家阅读的个人经历。' : 'TA 还未开放站内邀约。') + '</p><button type="button" id="featuredSimilar" class="match-start">找同方向的搭子</button>') + '</div>');
-      const similar = $('#featuredSimilar');
-      if (similar) similar.onclick = () => { closeSheet(); searchFor('产品', true); input.focus(); };
+        '<p class="sheet-note">' + (item.own ? '这是你开放给大家阅读的个人经历。' : '暂无联系方式，可以发给后台人工获取。') +
+          '</p>' + (item.own ? '' : '<button type="button" id="featuredContact" class="match-start">请后台帮我获取</button>')) + '</div>');
+      const contact = $('#featuredContact');
+      if (contact) contact.onclick = () => requestPersonContact({id:0,name:item.name,positions:item.positions}, () => card.click());
       const ask = $('#featuredAsk');
       if (ask) ask.onclick = () => askPerson(item.recipient_id, item.name, '抖音社交产品与 Soul 群聊 AI 经历', '你好，看到你在抖音和 Soul 做过社交产品，我对这段经历很感兴趣。方便找个时间线上聊聊或约杯咖啡吗？', null, 'consult', null, true);
     };
@@ -516,8 +552,12 @@
         '</span><span class="peer-copy"><strong>' + esc(m.person.name) + '</strong><span>' + esc(m.can_share || m.reason) +
         '</span></span><span class="row-cta">打个招呼</span></button>').join('') + '</section>' : '';
     const empty = me?.user ? entries.length ? '这个分类暂时没有消息。' : '还没有邀请。找到想聊的人后，在推荐卡上发出第一个问题。' : '登录后可以查看自己的邀请和对话。也可以先按经历找人。';
-    const html = (entries.length ? '<div class="inbox-filters">' + chips + '</div>' : '') +
-      (threads || '<div class="partners-empty"><strong>' + (entries.length ? '暂时没有新动态' : '第一段对话，从匹配开始') +
+    const contactCells = inboxFilter === 'chat' ? '' : contactRequests.filter(r => r.status !== 'cancelled').map(r =>
+      '<button type="button" class="partner-row contact-request-cell" data-person-contact="' + r.id + '"><span class="peer-mark">' + icon('contact-round') +
+      '</span><span class="peer-copy"><strong>' + esc(r.name) + '</strong><span>' + esc(contactStatus(r)) +
+      '</span><small>' + esc(r.positions.map(p => p.company).join('、')) + '</small></span>' + icon('chevron-right') + '</button>').join('');
+    const html = (entries.length || contactRequests.length ? '<div class="inbox-filters">' + chips + '</div>' : '') +
+      (threads + contactCells || '<div class="partners-empty"><strong>' + (entries.length ? '暂时没有新动态' : '第一段对话，从匹配开始') +
         '</strong><p>' + empty + '</p><button type="button" id="firstAsk" class="talk-link">去匹配搭子 →</button></div>') +
       (inboxFilter === 'all' ? invites : '') +
       (signals.length ? '<details class="saved-questions"><summary>我开放的岗位匹配意向（' + signals.length + '）</summary>' +
@@ -525,8 +565,8 @@
           '"><small>' + (s.purpose === 'prepare' ? '一起准备' : '我愿分享') + '</small><span>' + esc(s.title) +
           '</span>' + icon('chevron-right') + '</a>').join('') + '</details>' : '') +
       (drafts ? '<details class="saved-questions"><summary>我保存的问题（' + saved.length + '）</summary>' + drafts + '</details>' : '');
-    if (html === lastInboxPaint && $('#talkInbox').childElementCount) return;
-    lastInboxPaint = html;
+    if (html + contactCells === lastInboxPaint && $('#talkInbox').childElementCount) return;
+    lastInboxPaint = html + contactCells;
     $('#talkInbox').innerHTML = html; icons();
     if (previous?.thread) $('#talkInbox [data-thread="' + previous.thread + '"]')?.focus({preventScroll:true});
     if (previous?.inboxFilter) $('#talkInbox [data-inbox-filter="' + previous.inboxFilter + '"]')?.focus({preventScroll:true});
@@ -563,6 +603,7 @@
     if (!b) return;
     if (b.id === 'firstAsk') return recommendations();
     if (b.id === 'retryInbox') return inbox();
+    if (b.dataset.personContact) return showContactRequest(contactRequests.find(r => r.id === Number(b.dataset.personContact)));
     if (b.dataset.thread) return run(null, () => window.PingoPartners.open(entries.find(e => e.id === Number(b.dataset.thread))));
     if (b.dataset.suggest) {
       const m = suggested.find(x => x.person.id === Number(b.dataset.suggest));

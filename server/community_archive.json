@@ -11,7 +11,15 @@
         "department": ""
       }
     ],
-    "named_company": false
+    "named_company": false,
+    "highlights": [
+      "上下文管理优化",
+      "Coding Agent 归因",
+      "统一评测",
+      "CUA",
+      "Web Agent"
+    ],
+    "city": ""
   },
   {
     "id": 2,
@@ -25,7 +33,12 @@
         "department": ""
       }
     ],
-    "named_company": false
+    "named_company": false,
+    "highlights": [
+      "活动策划",
+      "运动品牌经验"
+    ],
+    "city": ""
   },
   {
     "id": 4,
@@ -39,7 +52,14 @@
         "department": ""
       }
     ],
-    "named_company": false
+    "named_company": false,
+    "highlights": [
+      "商业化广告策略",
+      "B 端产品",
+      "OTA 酒旅",
+      "详细项目文档"
+    ],
+    "city": ""
   },
   {
     "id": 6,
@@ -47,7 +67,12 @@
     "seek": "AI 开发与 Agent 工程实践",
     "name": "晚星",
     "positions": [],
-    "named_company": false
+    "named_company": false,
+    "highlights": [
+      "自研项目",
+      "AI/Agent 项目经验"
+    ],
+    "city": ""
   },
   {
     "id": 7,
@@ -55,7 +80,13 @@
     "seek": "出海营销、跨境电商和社媒运营",
     "name": "别蛀牙",
     "positions": [],
-    "named_company": false
+    "named_company": false,
+    "highlights": [
+      "AI 产品项目",
+      "高质量 PRD",
+      "面试文档"
+    ],
+    "city": ""
   },
   {
     "id": 8,
@@ -69,7 +100,11 @@
         "department": ""
       }
     ],
-    "named_company": false
+    "named_company": false,
+    "highlights": [
+      "会计师事务所/审计相关经验"
+    ],
+    "city": ""
   },
   {
     "id": 10,
@@ -83,7 +118,11 @@
         "department": ""
       }
     ],
-    "named_company": false
+    "named_company": false,
+    "highlights": [
+      "大厂运营经历"
+    ],
+    "city": ""
   },
   {
     "id": 11,
@@ -97,7 +136,11 @@
         "department": ""
       }
     ],
-    "named_company": false
+    "named_company": false,
+    "highlights": [
+      "广告客户执行经验"
+    ],
+    "city": "广东"
   },
   {
     "id": 12,
@@ -111,7 +154,11 @@
         "department": ""
       }
     ],
-    "named_company": false
+    "named_company": false,
+    "highlights": [
+      "品牌宣传视觉设计"
+    ],
+    "city": ""
   },
   {
     "id": 13,
@@ -119,7 +166,12 @@
     "seek": "从零开始做 HRBP、运营或产品",
     "name": "IVY",
     "positions": [],
-    "named_company": false
+    "named_company": false,
+    "highlights": [
+      "HR 经历",
+      "运营经历"
+    ],
+    "city": ""
   },
   {
     "id": 15,
@@ -127,7 +179,9 @@
     "seek": "制造业研发和工艺实习",
     "name": "岛民",
     "positions": [],
-    "named_company": false
+    "named_company": false,
+    "highlights": [],
+    "city": ""
   },
   {
     "id": 16,
@@ -141,7 +195,11 @@
         "department": ""
       }
     ],
-    "named_company": false
+    "named_company": false,
+    "highlights": [
+      "HR 实习经验"
+    ],
+    "city": ""
   },
   {
     "id": 21,
@@ -149,7 +207,11 @@
     "seek": "AI 和 Agent 项目",
     "name": "Pro",
     "positions": [],
-    "named_company": false
+    "named_company": false,
+    "highlights": [
+      "AI 安全应用经验"
+    ],
+    "city": ""
   },
   {
     "id": 22,
@@ -173,7 +235,13 @@
         "department": ""
       }
     ],
-    "named_company": true
+    "named_company": true,
+    "highlights": [
+      "用户运营",
+      "产品运营",
+      "游戏运营"
+    ],
+    "city": ""
   },
   {
     "id": 23,
@@ -187,7 +255,15 @@
         "department": ""
       }
     ],
-    "named_company": false
+    "named_company": false,
+    "highlights": [
+      "基金",
+      "投行",
+      "IPO",
+      "并购",
+      "律所实习"
+    ],
+    "city": ""
   },
   {
     "id": 24,
@@ -201,7 +277,13 @@
         "department": ""
       }
     ],
-    "named_company": false
+    "named_company": false,
+    "highlights": [
+      "项目管理",
+      "HR",
+      "海外达人运营"
+    ],
+    "city": ""
   },
   {
     "id": 26,
@@ -215,7 +297,13 @@
         "department": ""
       }
     ],
-    "named_company": false
+    "named_company": false,
+    "highlights": [
+      "内容运营",
+      "医药市场营销",
+      "医药数字化"
+    ],
+    "city": ""
   },
   {
     "id": 28,
@@ -229,7 +317,12 @@
         "department": ""
       }
     ],
-    "named_company": false
+    "named_company": false,
+    "highlights": [
+      "AI 产品从 0 到 1",
+      "产品 Owner 经验"
+    ],
+    "city": ""
   },
   {
     "id": 32,
@@ -237,7 +330,9 @@
     "seek": "产品实习里实际做什么",
     "name": "不吃鹅肝",
     "positions": [],
-    "named_company": false
+    "named_company": false,
+    "highlights": [],
+    "city": ""
   },
   {
     "id": 35,
@@ -251,7 +346,11 @@
         "department": ""
       }
     ],
-    "named_company": false
+    "named_company": false,
+    "highlights": [
+      "数据分析实习经验"
+    ],
+    "city": ""
   },
   {
     "id": 36,
@@ -265,7 +364,12 @@
         "department": ""
       }
     ],
-    "named_company": false
+    "named_company": false,
+    "highlights": [
+      "品牌方电商",
+      "快消电商"
+    ],
+    "city": ""
   },
   {
     "id": 37,
@@ -273,7 +377,9 @@
     "seek": "ERP 实施项目",
     "name": "晨瑜",
     "positions": [],
-    "named_company": false
+    "named_company": false,
+    "highlights": [],
+    "city": ""
   },
   {
     "id": 38,
@@ -281,7 +387,9 @@
     "seek": "面向企业客户的销售岗位",
     "name": "叮叮",
     "positions": [],
-    "named_company": false
+    "named_company": false,
+    "highlights": [],
+    "city": ""
   },
   {
     "id": 39,
@@ -295,7 +403,11 @@
         "department": ""
       }
     ],
-    "named_company": false
+    "named_company": false,
+    "highlights": [
+      "整合营销经验"
+    ],
+    "city": ""
   },
   {
     "id": 40,
@@ -303,7 +415,9 @@
     "seek": "GTM 项目经验",
     "name": "Karina果子",
     "positions": [],
-    "named_company": false
+    "named_company": false,
+    "highlights": [],
+    "city": ""
   },
   {
     "id": 41,
@@ -317,7 +431,11 @@
         "department": ""
       }
     ],
-    "named_company": false
+    "named_company": false,
+    "highlights": [
+      "海外 KOL 运营全流程"
+    ],
+    "city": ""
   },
   {
     "id": 42,
@@ -331,7 +449,13 @@
         "department": ""
       }
     ],
-    "named_company": false
+    "named_company": false,
+    "highlights": [
+      "数据分析",
+      "Web3运营",
+      "AI运营"
+    ],
+    "city": ""
   },
   {
     "id": 43,
@@ -339,7 +463,9 @@
     "seek": "AI Agent 项目经历",
     "name": "bbbb",
     "positions": [],
-    "named_company": false
+    "named_company": false,
+    "highlights": [],
+    "city": ""
   },
   {
     "id": 44,
@@ -353,7 +479,11 @@
         "department": ""
       }
     ],
-    "named_company": false
+    "named_company": false,
+    "highlights": [
+      "市场营销前后链路"
+    ],
+    "city": ""
   },
   {
     "id": 45,
@@ -361,7 +491,9 @@
     "seek": "企业云服务和 AI 售前",
     "name": "是小川呀",
     "positions": [],
-    "named_company": false
+    "named_company": false,
+    "highlights": [],
+    "city": ""
   },
   {
     "id": 46,
@@ -369,7 +501,14 @@
     "seek": "",
     "name": "SAX",
     "positions": [],
-    "named_company": false
+    "named_company": false,
+    "highlights": [
+      "技术开发",
+      "PRD",
+      "Tool Calling",
+      "真实业务数据查询"
+    ],
+    "city": ""
   },
   {
     "id": 47,
@@ -377,7 +516,9 @@
     "seek": "Agent 实习里做过的项目",
     "name": "赵明月cherry",
     "positions": [],
-    "named_company": false
+    "named_company": false,
+    "highlights": [],
+    "city": ""
   },
   {
     "id": 50,
@@ -391,7 +532,12 @@
         "department": ""
       }
     ],
-    "named_company": false
+    "named_company": false,
+    "highlights": [
+      "电商运营实习经历",
+      "项目产出文档"
+    ],
+    "city": ""
   },
   {
     "id": 51,
@@ -405,7 +551,11 @@
         "department": ""
       }
     ],
-    "named_company": false
+    "named_company": false,
+    "highlights": [
+      "制造业 ToB AI 产品经验"
+    ],
+    "city": ""
   },
   {
     "id": 52,
@@ -413,7 +563,9 @@
     "seek": "AI 方向的实习",
     "name": "香菜大王哇咔咔",
     "positions": [],
-    "named_company": false
+    "named_company": false,
+    "highlights": [],
+    "city": ""
   },
   {
     "id": 53,
@@ -427,7 +579,11 @@
         "department": ""
       }
     ],
-    "named_company": false
+    "named_company": false,
+    "highlights": [
+      "用户运营经验"
+    ],
+    "city": ""
   },
   {
     "id": 54,
@@ -441,7 +597,12 @@
         "department": ""
       }
     ],
-    "named_company": false
+    "named_company": false,
+    "highlights": [
+      "数字化转型咨询",
+      "KOL运营"
+    ],
+    "city": ""
   },
   {
     "id": 55,
@@ -460,7 +621,15 @@
         "department": ""
       }
     ],
-    "named_company": true
+    "named_company": true,
+    "highlights": [
+      "ERP实施",
+      "广告投放",
+      "电商运营",
+      "审计",
+      "编辑"
+    ],
+    "city": ""
   },
   {
     "id": 56,
@@ -474,7 +643,14 @@
         "department": ""
       }
     ],
-    "named_company": false
+    "named_company": false,
+    "highlights": [
+      "品牌推广",
+      "KOL运营",
+      "市场营销",
+      "4A广告"
+    ],
+    "city": ""
   },
   {
     "id": 57,
@@ -488,7 +664,13 @@
         "department": ""
       }
     ],
-    "named_company": false
+    "named_company": false,
+    "highlights": [
+      "内容运营",
+      "新媒体运营",
+      "审计"
+    ],
+    "city": ""
   },
   {
     "id": 58,
@@ -502,7 +684,12 @@
         "department": ""
       }
     ],
-    "named_company": true
+    "named_company": true,
+    "highlights": [
+      "前期参与跨境电商选品",
+      "后期参与美客多平台运营"
+    ],
+    "city": ""
   },
   {
     "id": 59,
@@ -516,7 +703,11 @@
         "department": ""
       }
     ],
-    "named_company": false
+    "named_company": false,
+    "highlights": [
+      "ToB AI产品经验"
+    ],
+    "city": ""
   },
   {
     "id": 60,
@@ -524,7 +715,9 @@
     "seek": "嵌入式软件实习",
     "name": "RUI",
     "positions": [],
-    "named_company": false
+    "named_company": false,
+    "highlights": [],
+    "city": ""
   },
   {
     "id": 64,
@@ -538,7 +731,13 @@
         "department": ""
       }
     ],
-    "named_company": false
+    "named_company": false,
+    "highlights": [
+      "搜广推",
+      "商业化",
+      "技术/产品经验"
+    ],
+    "city": ""
   },
   {
     "id": 66,
@@ -552,7 +751,11 @@
         "department": ""
       }
     ],
-    "named_company": false
+    "named_company": false,
+    "highlights": [
+      "国内/跨境电商经验"
+    ],
+    "city": ""
   },
   {
     "id": 68,
@@ -560,7 +763,9 @@
     "seek": "B 端销售经历",
     "name": "momo（ToB销售方向）",
     "positions": [],
-    "named_company": false
+    "named_company": false,
+    "highlights": [],
+    "city": ""
   },
   {
     "id": 69,
@@ -574,7 +779,11 @@
         "department": ""
       }
     ],
-    "named_company": false
+    "named_company": false,
+    "highlights": [
+      "AI ToB销售经验"
+    ],
+    "city": ""
   },
   {
     "id": 70,
@@ -588,7 +797,12 @@
         "department": ""
       }
     ],
-    "named_company": false
+    "named_company": false,
+    "highlights": [
+      "Agent项目",
+      "项目文档"
+    ],
+    "city": ""
   },
   {
     "id": 71,
@@ -602,7 +816,11 @@
         "department": ""
       }
     ],
-    "named_company": false
+    "named_company": false,
+    "highlights": [
+      "跨境电商品类运营"
+    ],
+    "city": ""
   },
   {
     "id": 73,
@@ -616,7 +834,11 @@
         "department": ""
       }
     ],
-    "named_company": false
+    "named_company": false,
+    "highlights": [
+      "大厂实习经验"
+    ],
+    "city": ""
   },
   {
     "id": 74,
@@ -624,7 +846,9 @@
     "seek": "薪酬绩效和人力共享服务实习",
     "name": "momo（HR方向）",
     "positions": [],
-    "named_company": false
+    "named_company": false,
+    "highlights": [],
+    "city": ""
   },
   {
     "id": 76,
@@ -632,7 +856,9 @@
     "seek": "AI 产品和 Agent 产品",
     "name": "Ryan",
     "positions": [],
-    "named_company": false
+    "named_company": false,
+    "highlights": [],
+    "city": ""
   },
   {
     "id": 77,
@@ -646,6 +872,12 @@
         "department": ""
       }
     ],
-    "named_company": false
+    "named_company": false,
+    "highlights": [
+      "电商策略运营",
+      "快消KA",
+      "4A广告经验"
+    ],
+    "city": ""
   }
 ]

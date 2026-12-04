@@ -26,6 +26,10 @@
         <div class="review-toolbar"><strong>群友卡纠错与撤下</strong><button id="refreshArchiveFlags" class="text-button" type="button">刷新</button></div>
         <div id="archiveFlags" aria-live="polite"></div>
       </section>
+      <section class="review-panel" aria-label="人工获取联系方式">
+        <div class="review-toolbar"><strong>人工获取联系方式</strong><label>状态<select id="personContactStatus"><option value="pending">待获取</option><option value="provided">已提供</option><option value="unavailable">暂未取得</option><option value="all">全部</option></select></label><button id="refreshPersonRequests" class="text-button" type="button">刷新</button></div>
+        <div id="personContactRequests" aria-live="polite"></div>
+      </section>
       <section class="review-panel import-panel">
         <div class="import-grid">
           <label>来源名称<input id="sourceName" maxlength="80" placeholder="例如：校园社群 10 月资料" /></label>
@@ -46,6 +50,6 @@
         <div id="batchRows"></div>
       </section>
     </main>
-    <script src="/imports.js?v=community5-20261024.5"></script>
+    <script src="/imports.js?v=community7-20261024.5"></script>
   </body>
 </html>

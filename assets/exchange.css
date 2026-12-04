@@ -446,3 +446,22 @@ details[open] > summary > .read-chevron, .public-note[open] summary > svg { tran
 .person-other-projects {margin-top:20px;color:#526b7b;font-size:13px}
 .person-other-projects summary {cursor:pointer;padding:8px 0}
 @media(max-width:600px){.person-name{font-size:12px}.person-avatar{width:28px;height:28px;font-size:10px}.plaza-card-copy .person-company{font-size:20px}.person-role{font-size:12px}.person-previous,.person-excerpt{font-size:11px}}
+.person-profile-head{display:flex;align-items:center;gap:13px;margin-bottom:17px}
+.person-profile-head .person-avatar{width:52px;height:52px;font-size:18px;border-radius:18px}
+#sheetContent .person-profile-head h2{margin:3px 35px 0 0;font-size:29px}
+.person-profile-head .match-kicker{font-size:12px}
+.person-experience{padding:8px 0 14px}
+.person-experience-list{display:grid;gap:8px;margin-top:10px}
+#sheetContent .person-experience-list p{display:flex;gap:8px;margin:0;color:#304f66;font-size:14px}
+.person-experience-list svg{flex:none;width:16px;height:20px;color:#4b7e9f}
+.person-exchange{padding:14px;border-radius:12px;background:#f0f6fa}
+.person-exchange h3{margin:0 0 4px}
+.person-exchange p{font-size:14px}
+.person-contact-action{border-top:1px solid #dce5eb;margin-top:20px;padding-top:15px}
+.person-contact-action p{margin:0 0 10px;display:grid;gap:4px}
+.person-contact-action strong{font-size:15px;color:#29485d}
+.person-contact-action p span{font-size:12px}
+.plaza-detail .person-contact-action .match-start{margin-top:0}
+.person-city{display:flex;gap:5px;align-items:center;font-size:13px}.person-city svg{width:14px;height:14px}
+.contact-progress{padding:10px 12px;border-radius:9px;background:#eaf3f8;font-weight:650}
+.person-contact-result{padding:12px 0}.person-contact-result p{font-weight:650;user-select:all}

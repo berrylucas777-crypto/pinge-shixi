@@ -132,3 +132,37 @@ async function loadArchiveFlags() {
 }
 document.querySelector('#refreshArchiveFlags').onclick = loadArchiveFlags;
 loadArchiveFlags();
+
+async function loadPersonRequests() {
+  const box = document.querySelector('#personContactRequests');
+  box.textContent = '正在读取申请…';
+  try {
+    const data = await request('/api/admin/person-contact-requests?status=' + document.querySelector('#personContactStatus').value);
+    box.innerHTML = data.requests.map(r => '<article class="experience-entry"><h3>' + escapeHtml(r.name) + '</h3><p>' +
+      escapeHtml(r.positions.map(p => p.company + ' ' + p.role).join('、')) + '</p><p>申请人 ' + escapeHtml(r.requester_name || r.requester_email) +
+      '</p><p>' + escapeHtml(r.message) + '</p><form data-person-request="' + r.id + '">' +
+      '<label>处理结果<select name="status"><option value="pending">等待人工获取</option><option value="provided">已取得，提供给申请人</option><option value="unavailable">暂未取得</option></select></label>' +
+      '<label>联系渠道<select name="channel"><option value="">请选择</option><option>微信</option><option>邮箱</option><option>小红书</option><option>其他</option></select></label>' +
+      '<label>联系方式<input name="contact" maxlength="160"></label><label>给申请人的回复（选填）<textarea name="reply" rows="2" maxlength="400"></textarea></label>' +
+      '<label><input type="checkbox" name="consent_confirmed">本人同意把此联系方式提供给这位申请人</label>' +
+      '<p role="status"></p><button type="submit">保存并更新申请人可见结果</button></form></article>').join('') || '<p>没有此状态的申请。</p>';
+    data.requests.forEach(r => {
+      const form = box.querySelector('[data-person-request="' + r.id + '"]');
+      if (r.status === 'cancelled') {form.replaceChildren(document.createTextNode('申请已撤回'));return;}
+      for(const key of ['status','channel','contact','reply']) form.elements[key].value = r[key];
+      form.onsubmit = async e => {
+        e.preventDefault(); const submit = form.querySelector('button');
+        submit.disabled = true;
+        try {
+          const values=Object.fromEntries(new FormData(form));
+          values.consent_confirmed=form.elements.consent_confirmed.checked;
+          await request('/api/admin/person-contact-requests/' + r.id, {method:'PATCH',body:JSON.stringify(values)});
+          await loadPersonRequests();
+        } catch(error) {form.querySelector('[role=status]').textContent=error.message;submit.disabled=false;}
+      };
+    });
+  } catch(error) {box.textContent=error.message;}
+}
+document.querySelector('#refreshPersonRequests').onclick=loadPersonRequests;
+document.querySelector('#personContactStatus').onchange=loadPersonRequests;
+loadPersonRequests();

@@ -988,9 +988,9 @@ def test_read_author_archive_search_covenant_and_job_interview(browser_app):
     page.locator('#archiveMore').click()
     expect(page.locator('[data-archive]')).to_have_count(12)
     page.locator('[data-archive]').first.click()
-    expect(page.locator('#sheetContent')).to_contain_text('未绑定站内聊天账号')
-    page.locator('#archiveFind').click()
-    expect(page.locator('[data-archive]')).to_have_count(0)
+    expect(page.locator('#sheetContent')).to_contain_text('暂无联系方式')
+    expect(page.locator('#archiveFind')).to_have_count(0)
+    page.locator('#closeSheet').click()
     expect(page.locator('#loginDialog')).not_to_be_visible()
     page.goto(url+'/?job=bytedance%3A1')
     page.get_by_role('button',name=__import__('re').compile('看过往面经')).click()
@@ -1036,4 +1036,56 @@ def test_archive_resume_import_preserves_existing_directions_until_save(browser_
     profile=page.request.get(url+'/api/me').json()['user']
     assert {'设计','Python'}<=set(profile['tags']) and profile['learn_tags']==['运营']
     assert 'Python' in profile['experience']
+    page.close()
+
+
+def test_person_contact_login_resumes_this_person_then_operator_reply(browser_app, monkeypatch):
+    browser,url,db,expect=browser_app
+    page=browser.new_page(viewport={'width':390,'height':844})
+    errors=[]
+    page.on('pageerror',lambda e: errors.append(str(e)))
+    monkeypatch.setenv('DATA_ADMIN_EMAILS','contact-admin@example.com')
+    page.goto(url)
+    page.locator('[data-archive="58"]').click()
+    expect(page.locator('#sheetTitle')).to_have_text('七天半')
+    expect(page.locator('.person-experience-list')).to_contain_text('前期参与跨境电商选品')
+    expect(page.locator('#sheetContent')).to_contain_text('暂无联系方式')
+    page.locator('#archiveContact').click()
+    expect(page.locator('#loginDialog')).to_be_visible()
+    page.get_by_role('button',name='继续浏览',exact=True).click()
+    expect(page.locator('#sheetTitle')).to_have_text('七天半')
+    page.locator('#archiveContact').click()
+    verify_dialog(page,'contact-reader@example.com')
+    expect(page.locator('#sheetTitle')).to_have_text('七天半')
+    expect(page.locator('.contact-progress')).to_have_text('等待后台获取')
+    expect(page.locator('#talksView')).to_be_visible()
+    with db.connect() as conn:
+        row=conn.execute('SELECT * FROM person_contact_requests').fetchone()
+        assert row['card_id']==58 and row['status']=='pending'
+        assert conn.execute('SELECT COUNT(*) FROM person_contact_requests').fetchone()[0]==1
+    admin=browser.new_page()
+    admin.goto(url+'/?view=talks')
+    admin.locator('#jobLogin').click()
+    verify_dialog(admin,'contact-admin@example.com')
+    expect(admin.locator('#loginDialog')).not_to_be_visible()
+    admin.goto(url+'/imports')
+    form=admin.locator('[data-person-request]')
+    expect(admin.locator('#personContactRequests')).to_contain_text('七天半')
+    form.locator('[name=status]').select_option('provided')
+    form.locator('[name=channel]').select_option('微信')
+    form.locator('[name=contact]').fill('test-coffee-contact')
+    form.locator('[name=consent_confirmed]').check()
+    form.locator('button[type=submit]').click()
+    expect(admin.locator('#personContactRequests')).to_contain_text('没有此状态的申请')
+    admin.close()
+    page.locator('#refreshPersonContact').click()
+    expect(page.locator('#contactValue')).to_have_text('test-coffee-contact')
+    page.locator('#closeSheet').click()
+    page.reload()
+    cell=page.locator('[data-person-contact]')
+    expect(cell).to_contain_text('七天半')
+    expect(cell).to_contain_text('已获取联系方式')
+    cell.click()
+    expect(page.locator('#contactValue')).to_have_text('test-coffee-contact')
+    assert not errors
     page.close()

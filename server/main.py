@@ -33,7 +33,7 @@ from .mailer import email_configured, send_mail
 from .matching import rank_matches, score_pair
 from .partners import display_name
 from .intent import infer_tags, split_intro, topic_overlap
-from . import community, exchanges, project_tags
+from . import community, community_contact, exchanges, project_tags
 from .jobs import create_router as jobs_router
 from .job_catalog import load_if_fresh
 from .resumes import create_router as resumes_router
@@ -1572,6 +1572,7 @@ def imports_script():
 
 app.include_router(exchanges.create_router(current_user, _talk_mail, _app_url, _rate_limit))
 app.include_router(jobs_router(current_user))
+app.include_router(community_contact.create_router(current_user, data_admin, _rate_limit))
 app.include_router(community.moderation_router(current_user, data_admin, _rate_limit))
 app.include_router(resumes_router(_rate_limit))
 app.include_router(experiences_router(current_user, data_admin, _rate_limit))

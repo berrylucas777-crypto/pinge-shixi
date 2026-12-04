@@ -107,7 +107,7 @@ def test_archived_cards_never_create_members_and_signed_projects_require_actual_
         path='/api/talk/plaza'
         home=guest.get(path).json()
         assert not home['people'] and len(home['archive'])==53
-        assert all(set(card)=={'id','offer','seek','name','positions','named_company'} for card in home['archive'])
+        assert all(set(card)=={'id','offer','seek','name','positions','named_company','highlights','city'} for card in home['archive'])
         assert len({c['id'] for c in home['archive']})==53
         assert not any(c['offer'] for c in home['archive'] if c['id']==15)
         assert len(home['featured']['projects'])==3 and home['featured']['recipient_id'] is None

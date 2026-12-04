@@ -261,6 +261,20 @@ CREATE TABLE IF NOT EXISTS job_sync_runs (
 );
 CREATE INDEX IF NOT EXISTS idx_jobs_active ON jobs(active, updated_at);
 
+CREATE TABLE IF NOT EXISTS person_contact_requests (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  card_id INTEGER NOT NULL,
+  message TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','provided','unavailable','cancelled')),
+  channel TEXT NOT NULL DEFAULT '',
+  contact TEXT NOT NULL DEFAULT '',
+  reply TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(user_id,card_id)
+);
+CREATE INDEX IF NOT EXISTS idx_contact_requests_status ON person_contact_requests(status,id);
 CREATE TABLE IF NOT EXISTS hidden_archive_cards (
   card_id INTEGER PRIMARY KEY
 );
