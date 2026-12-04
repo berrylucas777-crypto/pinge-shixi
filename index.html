@@ -17,8 +17,8 @@
     <title>拼个实习 · 问问做过的人</title>
     <link rel="icon" href="assets/pingo-mascot.webp" />
     <link rel="stylesheet" href="styles.css?v=20261204.1" />
-    <link rel="stylesheet" href="jobs.css?v=20261204.1" />
-    <link rel="stylesheet" href="assets/exchange.css?v=20261204.1" />
+    <link rel="stylesheet" href="jobs.css?v=20261204.2" />
+    <link rel="stylesheet" href="assets/exchange.css?v=20261204.2" />
   </head>
   <body>
     <div class="site-shell">
@@ -137,98 +137,114 @@
         </section>
 
         <section class="profile-view project-survey is-hidden" id="profileView" aria-labelledby="profileTitle">
-          <form class="profile-card survey-form" id="profileForm" data-step="offer">
+          <form class="survey-form" id="profileForm" data-step="offer">
             <div class="survey-heading">
-              <div class="survey-meta"><span>匹配搭子 <span data-survey-progress>第 1 步，共 2 步</span></span>
-                <button type="button" class="resume-entry" id="resumeKeywords" data-page="offer" data-resume-keywords><i data-lucide="file-up" aria-hidden="true"></i>上传简历提取标签</button>
+              <div class="survey-meta">
+                <div class="survey-context">
+                  <span class="match-kicker"><i data-lucide="users-round" aria-hidden="true"></i>匹配搭子</span>
+                  <span class="survey-progress" role="progressbar" aria-label="填写进度" aria-valuemin="0" aria-valuemax="2" aria-valuenow="1" aria-valuetext="第 1 步，共 2 步">
+                    <span class="survey-track" aria-hidden="true"><span></span><span></span></span>
+                    <span data-survey-progress aria-hidden="true">1 / 2</span>
+                  </span>
+                </div>
+                <button type="button" class="talk-link resume-entry" id="resumeKeywords" data-page="offer" data-resume-keywords><i data-lucide="file-up" aria-hidden="true"></i>上传简历提取标签</button>
               </div>
               <h1 id="profileTitle" data-survey-title tabindex="-1">我做过的项目</h1>
               <p data-survey-prompt>选你愿意分享的经历，可多选，也可直接下一步。</p>
-              <div class="survey-track" aria-hidden="true"><span></span><span></span></div>
             </div>
-            <div class="survey-scroll" role="region" aria-label="项目标签和补充资料" tabindex="0">
-              <div id="onboardProjectTags" class="project-picker"></div>
-              <details class="project-notes" id="profileNotes" data-page="offer">
-                <summary>补充项目经历（选填）</summary>
-                <div id="introStep"><label for="profileIntro">我的经历</label>
-                  <textarea id="profileIntro" name="intro" rows="2" maxlength="2000" placeholder="例如，我和运营一起做过一次留存分析。"></textarea>
-                  <button type="button" class="talk-link" id="parseProfileIntro">整理成经历和问题</button>
+            <div class="profile-card survey-paper">
+              <div class="survey-scroll" role="region" aria-label="项目标签和补充资料" tabindex="0">
+                <div id="onboardProjectTags" class="project-picker"></div>
+                <details class="project-notes" id="profileNotes" data-page="offer">
+                  <summary>补充项目经历（选填）<i class="read-chevron" data-lucide="chevron-down" aria-hidden="true"></i></summary>
+                  <div id="introStep"><label for="profileIntro">我的经历</label>
+                    <textarea id="profileIntro" name="intro" rows="2" maxlength="2000" placeholder="例如，我和运营一起做过一次留存分析。"></textarea>
+                    <button type="button" class="talk-link" id="parseProfileIntro">整理成经历和问题</button>
+                  </div>
+                  <div id="intentReview" class="is-hidden"><label for="offerReview">我的项目经历</label><textarea id="offerReview" rows="2" maxlength="2000"></textarea></div>
+                </details>
+                <details class="project-notes" id="profileQuestionNotes" data-page="seek" hidden>
+                  <summary>补充想问的问题（选填）<i class="read-chevron" data-lucide="chevron-down" aria-hidden="true"></i></summary>
+                  <label for="askReview">我想请教的问题</label><textarea id="askReview" rows="2" maxlength="2000" placeholder="例如，你第一次做增长实验时怎么选指标？"></textarea>
+                </details>
+                <label class="survey-check" data-page="seek" hidden><input type="checkbox" id="allowPoolAsk">也允许其他已登录成员按经历找到我</label>
+              </div>
+              <div class="survey-bottom">
+                <label class="survey-check survey-consent" data-page="seek" hidden><input type="checkbox" id="profileContentConsent">同意向匹配成员展示以上资料，内容已脱敏</label>
+                <p class="form-error" id="profileError" role="alert"></p>
+                <div class="survey-controls">
+                  <button type="button" class="survey-back" data-survey-back data-page="seek" hidden><i data-lucide="chevron-left" aria-hidden="true"></i>上一步</button>
+                  <span class="survey-count" data-survey-count role="status"></span>
+                  <button type="submit" class="match-start" id="profileSubmit" data-finish="开始匹配"><span data-action-label>下一步</span><i data-lucide="arrow-right" aria-hidden="true"></i></button>
                 </div>
-                <div id="intentReview" class="is-hidden"><label for="offerReview">我的项目经历</label><textarea id="offerReview" rows="2" maxlength="2000"></textarea></div>
-              </details>
-              <details class="project-notes" id="profileQuestionNotes" data-page="seek" hidden>
-                <summary>补充想问的问题（选填）</summary>
-                <label for="askReview">我想请教的问题</label><textarea id="askReview" rows="2" maxlength="2000" placeholder="例如，你第一次做增长实验时怎么选指标？"></textarea>
-              </details>
-              <label class="survey-check" data-page="seek" hidden><input type="checkbox" id="allowPoolAsk">也允许其他已登录成员按经历找到我</label>
-            </div>
-            <div class="survey-bottom">
-              <label class="survey-check survey-consent" data-page="seek" hidden><input type="checkbox" id="profileContentConsent">同意向匹配成员展示以上资料，内容已脱敏</label>
-              <p class="form-error" id="profileError" role="alert"></p>
-              <div class="survey-controls">
-                <button type="button" class="survey-back" data-survey-back data-page="seek" hidden>上一步</button>
-                <span class="survey-count" data-survey-count role="status"></span>
-                <button type="submit" class="primary-button" id="profileSubmit" data-finish="开始匹配"><span data-action-label>下一步</span><span aria-hidden="true">→</span></button>
               </div>
             </div>
           </form>
         </section>
 
         <section class="profile-view project-survey is-hidden" id="archiveView" aria-labelledby="archiveTitle">
-          <form class="profile-card survey-form" id="archiveForm" data-step="offer">
+          <form class="survey-form" id="archiveForm" data-step="offer">
             <div class="survey-heading">
-              <div class="survey-meta"><span>我的档案 <span data-survey-progress>第 1 步，共 2 步</span></span>
-                <button type="button" class="resume-entry" data-page="offer" data-resume-keywords><i data-lucide="file-up" aria-hidden="true"></i>上传简历提取标签</button>
+              <div class="survey-meta">
+                <div class="survey-context">
+                  <span class="match-kicker"><i data-lucide="contact-round" aria-hidden="true"></i>我的档案</span>
+                  <span class="survey-progress" role="progressbar" aria-label="填写进度" aria-valuemin="0" aria-valuemax="2" aria-valuenow="1" aria-valuetext="第 1 步，共 2 步">
+                    <span class="survey-track" aria-hidden="true"><span></span><span></span></span>
+                    <span data-survey-progress aria-hidden="true">1 / 2</span>
+                  </span>
+                </div>
+                <button type="button" class="talk-link resume-entry" data-page="offer" data-resume-keywords><i data-lucide="file-up" aria-hidden="true"></i>上传简历提取标签</button>
               </div>
               <h1 id="archiveTitle" data-survey-title tabindex="-1">我做过的项目</h1>
               <p data-survey-prompt>选你愿意分享的经历，可多选，也可直接下一步。</p>
-              <div class="survey-track" aria-hidden="true"><span></span><span></span></div>
             </div>
-            <div class="survey-scroll" role="region" aria-label="项目标签和补充资料" tabindex="0">
-              <div id="archiveProjectTags" class="project-picker"></div>
-              <details class="project-notes" id="archiveNotes" data-page="offer"><summary>补充项目经历（选填）</summary>
-                <label for="archiveExperience">我做过的项目</label><textarea id="archiveExperience" name="experience" rows="2" maxlength="2000" placeholder="做过什么项目、能分享什么"></textarea>
-              </details>
-              <details class="archive-options" data-page="offer"><summary>补充个人资料（选填）</summary>
-                <div class="profile-grid">
-                  <div>
-                    <label for="archiveName">称呼</label>
-                    <input id="archiveName" name="name" placeholder="怎么称呼你" />
+            <div class="profile-card survey-paper">
+              <div class="survey-scroll" role="region" aria-label="项目标签和补充资料" tabindex="0">
+                <div id="archiveProjectTags" class="project-picker"></div>
+                <details class="project-notes" id="archiveNotes" data-page="offer"><summary>补充项目经历（选填）<i class="read-chevron" data-lucide="chevron-down" aria-hidden="true"></i></summary>
+                  <label for="archiveExperience">我做过的项目</label><textarea id="archiveExperience" name="experience" rows="2" maxlength="2000" placeholder="做过什么项目、能分享什么"></textarea>
+                </details>
+                <details class="archive-options" data-page="offer"><summary>补充个人资料（选填）<i class="read-chevron" data-lucide="chevron-down" aria-hidden="true"></i></summary>
+                  <div class="profile-grid">
+                    <div>
+                      <label for="archiveName">称呼</label>
+                      <input id="archiveName" name="name" placeholder="怎么称呼你" />
+                    </div>
+                    <div>
+                      <label for="archiveRole">目标岗位</label>
+                      <input id="archiveRole" name="role" placeholder="例如 多模态算法实习生" />
+                    </div>
+                    <div>
+                      <label for="archiveCity">所在城市</label>
+                      <input id="archiveCity" name="city" placeholder="例如 上海" />
+                    </div>
+                    <div>
+                      <label for="archiveGrade">年级</label>
+                      <input id="archiveGrade" name="grade" placeholder="例如 研一 / 大四" />
+                    </div>
+                    <div>
+                      <label for="archiveMajor">专业</label>
+                      <input id="archiveMajor" name="major" placeholder="例如 计算机" />
+                    </div>
+                    <div>
+                      <label for="archiveSchool">学校 <span>不公开展示</span></label>
+                      <input id="archiveSchool" name="school" placeholder="仅自己可见" />
+                    </div>
                   </div>
-                  <div>
-                    <label for="archiveRole">目标岗位</label>
-                    <input id="archiveRole" name="role" placeholder="例如 多模态算法实习生" />
-                  </div>
-                  <div>
-                    <label for="archiveCity">所在城市</label>
-                    <input id="archiveCity" name="city" placeholder="例如 上海" />
-                  </div>
-                  <div>
-                    <label for="archiveGrade">年级</label>
-                    <input id="archiveGrade" name="grade" placeholder="例如 研一 / 大四" />
-                  </div>
-                  <div>
-                    <label for="archiveMajor">专业</label>
-                    <input id="archiveMajor" name="major" placeholder="例如 计算机" />
-                  </div>
-                  <div>
-                    <label for="archiveSchool">学校 <span>不公开展示</span></label>
-                    <input id="archiveSchool" name="school" placeholder="仅自己可见" />
-                  </div>
+                  <label class="same-city-row"><input type="checkbox" id="archiveSameCity" checked /> 同样适合时优先推荐同城成员</label>
+                </details>
+                <details class="project-notes" id="archiveQuestionNotes" data-page="seek" hidden><summary>补充想问的问题（选填）<i class="read-chevron" data-lucide="chevron-down" aria-hidden="true"></i></summary>
+                  <label for="archiveLooking">我想请教的问题</label><textarea id="archiveLooking" name="looking_for" rows="2" maxlength="2000" placeholder="想向做过的人问什么"></textarea>
+                </details>
+                <div class="survey-scope" data-page="seek" hidden><label for="archiveAskScope">谁可以向我提问</label><select id="archiveAskScope"><option value="matches">本轮推荐中的人</option><option value="pool">按经历找到我的已登录用户</option><option value="off">暂停池内邀请</option></select></div>
+              </div>
+              <div class="survey-bottom">
+                <p class="form-error" id="archiveError" role="alert"></p>
+                <div class="survey-controls">
+                  <button type="button" class="survey-back" data-survey-back data-page="seek" hidden><i data-lucide="chevron-left" aria-hidden="true"></i>上一步</button>
+                  <span class="survey-count" data-survey-count role="status"></span>
+                  <button type="submit" class="match-start" id="archiveSubmit" data-finish="保存档案"><span data-action-label>下一步</span><i data-lucide="arrow-right" aria-hidden="true"></i></button>
                 </div>
-                <label class="same-city-row"><input type="checkbox" id="archiveSameCity" checked /> 同样适合时优先推荐同城成员</label>
-              </details>
-              <details class="project-notes" id="archiveQuestionNotes" data-page="seek" hidden><summary>补充想问的问题（选填）</summary>
-                <label for="archiveLooking">我想请教的问题</label><textarea id="archiveLooking" name="looking_for" rows="2" maxlength="2000" placeholder="想向做过的人问什么"></textarea>
-              </details>
-              <div class="survey-scope" data-page="seek" hidden><label for="archiveAskScope">谁可以向我提问</label><select id="archiveAskScope"><option value="matches">本轮推荐中的人</option><option value="pool">按经历找到我的已登录用户</option><option value="off">暂停池内邀请</option></select></div>
-            </div>
-            <div class="survey-bottom">
-              <p class="form-error" id="archiveError" role="alert"></p>
-              <div class="survey-controls">
-                <button type="button" class="survey-back" data-survey-back data-page="seek" hidden>上一步</button>
-                <span class="survey-count" data-survey-count role="status"></span>
-                <button type="submit" class="primary-button" id="archiveSubmit" data-finish="保存档案"><span data-action-label>下一步</span><span aria-hidden="true">→</span></button>
               </div>
             </div>
           </form>
@@ -349,7 +365,7 @@
       <p id="chatFeedback" class="chat-feedback" role="status"></p>
     </dialog>
     <script src="assets/lucide.min.js"></script>
-    <script src="assets/project-tags.js?v=20261204.1"></script>
+    <script src="assets/project-tags.js?v=20261204.2"></script>
     <script src="app.js?v=20261204.1"></script>
     <script src="assets/exchange.js?v=20261204.1"></script>
     <script src="assets/partners.js?v=20261204.1"></script>

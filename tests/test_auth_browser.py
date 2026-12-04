@@ -680,3 +680,38 @@ def test_survey_retries_catalog_on_second_page_without_losing_draft(browser_app)
     form.get_by_role("button", name="上一步", exact=True).click()
     expect(form.locator("#offerReview")).to_have_value("做过一次留存分析")
     expect(page.locator("#loginDialog")).not_to_be_visible()
+
+
+@pytest.mark.parametrize("width", [390, 650, 1160])
+def test_survey_shares_workspace_action_and_selection_styles(browser_app, width):
+    browser, url, _, expect = browser_app
+    page = browser.new_page(viewport={"width": width, "height": 820}, reduced_motion="reduce")
+    page.goto(url)
+
+    def appearance(element, properties):
+        return element.evaluate("(el, names) => names.map(name => getComputedStyle(el)[name])", properties)
+
+    button_properties = ["backgroundColor", "color", "borderRadius", "fontSize", "fontWeight", "gap"]
+    tag_properties = ["backgroundColor", "color", "borderColor"]
+    entry = page.get_by_role("button", name="匹配搭子", exact=True)
+    button_style = appearance(entry, button_properties)
+
+    nav = page.get_by_role("navigation", name="主要导航")
+    nav.get_by_role("button", name="发现实习").click()
+    selected_filter = page.locator(".job-categories [aria-pressed=true]")
+    expect(selected_filter).to_be_visible()
+    selection_style = appearance(selected_filter, tag_properties)
+    nav.get_by_role("button", name="找搭子").click()
+    entry.click()
+    form = page.locator("#profileForm")
+    action = form.locator("[type=submit]")
+    for step in (1, 2):
+        expect(form.get_by_role("progressbar", name="填写进度")).to_have_attribute("aria-valuenow", str(step))
+        tag = form.get_by_role("button", name="产品", exact=True)
+        tag.click()
+        expect(tag).to_have_attribute("aria-pressed", "true")
+        assert appearance(tag, tag_properties) == selection_style
+        assert appearance(action, button_properties) == button_style
+        if step == 1:
+            action.click()
+    page.close()

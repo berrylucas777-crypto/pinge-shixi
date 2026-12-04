@@ -1,6 +1,6 @@
 /* The question and the next action share the same visual language as the job workspace. */
 .talk-workspace, .personal-tabs { width: min(990px, calc(100% - 64px)); margin: 20px auto 32px; }
-.talk-workspace { color: #1b252d; overflow-wrap: anywhere; }
+.talk-workspace, .survey-form { color: #1b252d; overflow-wrap: anywhere; }
 .talk-workspace h1, .talk-workspace h2, .talk-workspace h3 { margin: 0; letter-spacing: -.015em; }
 .community-heading, .feed-heading, .browse-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .community-heading { margin-bottom: 18px; }
@@ -121,7 +121,6 @@ details[open] > summary > .read-chevron, .public-note[open] summary > svg { tran
   .community-heading p { font-size: 13px; }
   .browse-filters { gap: 0; }
   .browse-filters button { padding: 5px 8px; }
-  #joinCommunity { font-size: 12px; gap: 1px; }
   .feed-section { margin-bottom: 15px; }
   .guide-card summary, .public-note summary, .topic-open { padding: 10px; gap: 9px; }
   .guide-copy strong { font-size: 15px; }
@@ -136,9 +135,9 @@ details[open] > summary > .read-chevron, .public-note[open] summary > svg { tran
 .match-kicker,.browse-heading,.partners-heading,.chat-head,.chat-compose {display:flex;align-items:center}
 .match-kicker { gap:7px; color:#446971; font-size:12px; font-weight:650; letter-spacing:.035em }
 .match-kicker svg {width:16px;height:16px}
-.match-entry h1 { margin:7px 0 5px; font-size:clamp(23px,3vw,32px); line-height:1.25; letter-spacing:-.025em; }
-.match-entry p,.partners-heading p {margin:0;color:#4e6672;font-size:14px;line-height:1.55}
-.match-entry #joinCommunity,.thread-primary,.chat-send {display:inline-flex; align-items:center; justify-content:center; gap:10px; min-height:42px; padding:9px 17px; border:1px solid #203f47; border-radius:11px; background:#243f47; color:white; font-size:15px; font-weight:650; white-space:nowrap; cursor:pointer}
+.match-entry h1, .survey-heading h1 { margin:7px 0 5px; font-size:clamp(23px,3vw,32px); line-height:1.25; letter-spacing:-.025em; }
+.match-entry p,.partners-heading p,.survey-heading p {margin:0;color:#4e6672;font-size:14px;line-height:1.55}
+.match-start,.thread-primary,.chat-send {display:inline-flex; align-items:center; justify-content:center; gap:10px; min-height:42px; padding:9px 17px; border:1px solid #203f47; border-radius:11px; background:#243f47; color:white; font-size:15px; font-weight:650; white-space:nowrap; cursor:pointer}
 .match-start svg { width:18px;height:18px }
 .match-start:active,.thread-primary:active,.chat-send:active {background:#395b63}
 .browse-heading,.partners-heading {justify-content:space-between;gap:12px;margin:0 0 9px}
@@ -198,7 +197,8 @@ details[open] > summary > .read-chevron, .public-note[open] summary > svg { tran
 @media (max-width:600px) {
   .match-entry {display:block;padding:15px 17px;margin-bottom:14px}
   .match-entry h1 {margin:5px 0}.match-entry p {font-size:13px}
-  .match-entry #joinCommunity {margin-top:12px;min-height:42px;font-size:14px}
+  .match-entry #joinCommunity {margin-top:12px}
+  .match-start {font-size:14px}
   .job-intents button {gap:6px;padding:9px 7px}.job-intents svg {display:none}.job-intents strong {font-size:13px}
   .job-intents small {font-size:11px}.job-partners {padding:10px}
   .job-peer {gap:7px;padding:10px 8px}.job-peer .peer-mark {display:none}
@@ -214,7 +214,7 @@ details[open] > summary > .read-chevron, .public-note[open] summary > svg { tran
 
 .result-links { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 
-/* Keep one scroll surface between the question and the fixed page actions. */
+/* The two survey pages use the matching entry's actions and discovery's selection states. */
 .site-shell.survey-active {
   height: 100vh;
   height: 100dvh;
@@ -225,111 +225,133 @@ details[open] > summary > .read-chevron, .public-note[open] summary > svg { tran
 .survey-active > .topbar { flex: none; }
 .survey-active > main { display: flex; flex-direction: column; min-height: 0; }
 .survey-active > footer { display: none; }
-.profile-view.project-survey {
-  display: flex;
-  flex: 1;
-  min-height: 0;
-  width: min(700px, calc(100% - 40px));
-  padding: 8px 0 22px;
-}
+.profile-view.project-survey { flex: 1; display: flex; min-height: 0; padding: 16px 0 24px; }
+.survey-form, .survey-paper { display: grid; min-height: 0; }
 .survey-form {
-  --accent: #315e51;
-  --tint: #eff6f2;
-  --gutter: clamp(16px, 3vw, 32px);
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  --gutter: 24px;
+  grid-template-rows: auto minmax(0, 1fr);
   width: 100%;
-  min-height: 0;
-  overflow: hidden;
-  padding: 0;
-  border: 1px solid #d5e0e2;
-  border-radius: 18px;
-  box-shadow: 0 8px 28px #24424c0b;
+  gap: 16px;
 }
-.survey-form[data-step="seek"] { --accent: #305b70; --tint: #eff5f9; }
+.survey-paper { grid-template-rows: minmax(0, 1fr) auto; padding: 0; overflow: hidden; }
 .survey-form [hidden] { display: none !important; }
-.survey-heading { padding: 17px var(--gutter) 0; background: var(--tint); }
-.survey-meta, .group-heading, .survey-controls { display: flex; align-items: center; gap: 10px; }
-.survey-meta { justify-content: space-between; min-height: 32px; font-size: 12px; color: var(--accent); }
-.survey-meta > span { font-weight: 650; }
-.survey-meta [data-survey-progress] { margin-left: 7px; font-weight: 450; }
-.survey-heading h1 { margin: 7px 0 4px; color: #162d31; font-size: clamp(26px, 3vw, 34px); line-height: 1.22; letter-spacing: -.025em; }
-.survey-heading h1:focus { outline: none; }
-.survey-heading p { margin: 0; color: #4c6369; font-size: 14px; line-height: 1.5; }
-.survey-track { display: flex; gap: 4px; margin-top: 16px; }
-.survey-track span { flex: 1; height: 3px; border-radius: 2px; background: #d4dfe0; }
-.survey-track span:first-child, [data-step="seek"] .survey-track span { background: var(--accent); }
-.resume-entry {
-  display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 3px 0 3px 5px;
-  border: 0; background: transparent; color: var(--accent); font-size: 12px; cursor: pointer;
+.survey-meta, .survey-context, .survey-progress, .survey-controls, .group-heading {
+  display: flex; align-items: center;
 }
-.resume-entry svg { width: 15px; height: 15px; }
+.survey-meta, .group-heading { justify-content: space-between; gap: 8px; }
+.survey-context { gap: 12px; min-height: 32px; }
+.survey-progress { gap: 6px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.survey-track { display: inline-flex; gap: 3px; }
+.survey-track span { width: 13px; height: 4px; border-radius: 99px; background: var(--job-line); }
+.survey-track span:first-child, [data-step=seek] .survey-track span { background: var(--job-accent); }
+.survey-heading h1:focus { outline: none; }
+.survey-form .resume-entry { font-size: 12px; gap: 5px; min-height: 32px; white-space: nowrap; }
 .survey-scroll {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior-y: contain;
   scrollbar-width: thin;
-  scrollbar-color: #bccdce transparent;
-  padding: 0 var(--gutter) 18px;
+  scrollbar-color: #d4dce3 transparent;
+  padding: 0 var(--gutter) 10px;
 }
-.survey-scroll:focus-visible { outline: 2px solid #5b8390; outline-offset: -2px; }
-.survey-group { padding: 17px 0 19px; border-bottom: 1px solid #e3eaed; }
-.group-heading { min-height: 26px; justify-content: space-between; margin: 0 0 8px; }
-.group-heading h2 { margin: 0; color: #293f46; font-size: 16px; line-height: 1.45; font-weight: 650; }
-.clear-group, .survey-back { color: var(--accent); border: 0; background: transparent; font-size: 13px; cursor: pointer; }
-.clear-group { padding: 3px 0; text-decoration: underline; text-underline-offset: 3px; }
+.survey-scroll:focus-visible { outline: 2px solid var(--job-accent); outline-offset: -2px; }
+.survey-group { padding: 17px 0 18px; border-bottom: 1px solid var(--job-line); }
+.group-heading { min-height: 26px; margin: 0 0 9px; }
+.group-heading h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 16px; line-height: 1.4; }
+.survey-group-mark { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 7px; color: #506675; background: var(--surface); }
+.survey-group-mark svg { width: 15px; height: 15px; }
+.clear-group, .survey-back { border: 0; background: transparent; color: var(--job-accent); cursor: pointer; }
+.clear-group { min-height: 26px; padding: 2px 0 2px 6px; font-size: 12px; }
 .project-options { display: flex; flex-wrap: wrap; gap: 6px; }
 .project-chip {
+  position: relative;
+  height: auto;
   min-height: 36px;
-  padding: 5px 13px;
-  border: 1px solid #d6dfe2;
-  border-radius: 9px;
-  background: #fff;
-  color: #344e57;
-  font-size: 14px;
-  line-height: 1.4;
-  cursor: pointer;
+  max-width: 100%;
+  padding: 5px 15px;
+  border-color: transparent;
+  background: var(--surface);
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  transition: background-color .14s, border-color .14s, color .14s;
 }
-.project-chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: white; }
-.project-chip:focus-visible, .survey-controls button:focus-visible { outline: 2px solid #20739a; outline-offset: 2px; }
+.survey-form .project-chip { font-weight: 500; }
+.project-chip > span { display: block; transition: transform .14s; }
+.project-chip::before {
+  content: "";
+  position: absolute;
+  top: 50%; left: 8px;
+  width: 7px; height: 4px;
+  border: solid currentColor; border-width: 0 0 1.7px 1.7px;
+  opacity: 0;
+  transform: translateY(-75%) rotate(-45deg);
+}
+.project-chip[aria-pressed=true] > span { transform: translateX(5px); }
+.project-chip[aria-pressed=true]::before { opacity: 1; }
+.survey-any {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 46px;
+  padding: 6px 0; border: 0; border-bottom: 1px solid var(--job-line);
+  background: transparent; text-align: left; cursor: pointer;
+}
+.survey-any strong { font-size: 14px; }
+.survey-any > span:not(.toggle-track) { color: var(--muted); font-size: 12px; }
+.survey-any .toggle-track { flex: none; margin-left: auto; }
+.survey-form :is(button, summary, textarea, select, input):focus-visible { outline: 2px solid var(--job-accent); outline-offset: 2px; }
 @media (hover: hover) {
-  .project-chip:hover { border-color: var(--accent); }
+  .project-chip:not([aria-pressed=true]):hover { border-color: var(--job-line); background: var(--white); }
+  .clear-group:hover, .survey-back:hover { text-decoration: underline; text-underline-offset: 3px; }
 }
-.open-preference { margin: 16px 0 0; padding-inline: 17px; border-style: dashed; color: var(--accent); }
-.open-preference[aria-pressed="true"] { border-style: solid; }
-.project-notes { padding: 11px 0 0; }
-.project-notes summary { padding: 6px 0; font-size: 14px; color: var(--accent); cursor: pointer; }
-.survey-form textarea {
-  width: 100%; min-height: 52px; padding: 8px 10px; border: 1px solid #cbd9dc; border-radius: 8px;
-  background: white; color: #293f46; font: inherit; font-size: 16px; line-height: 1.45; resize: vertical;
+@media (prefers-reduced-motion: reduce) {
+  .survey-form *, .survey-form *::before, .survey-form *::after { transition: none !important; }
 }
-.survey-form .survey-check { display: flex; align-items: flex-start; gap: 8px; margin: 12px 0 0; font-size: 13px; line-height: 1.5; font-weight: 400; color: #425861; }
-.survey-check input { flex: none; width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--accent); }
-.survey-bottom { padding: 11px var(--gutter) 12px; border-top: 1px solid #dce4e6; background: white; }
+@media (forced-colors: active) {
+  .project-chip[aria-pressed=true] { border-color: Highlight; }
+  .survey-track span:first-child, [data-step=seek] .survey-track span { background: Highlight; forced-color-adjust: none; }
+}
+.survey-form :is(.project-notes, .archive-options) { margin: 0; padding: 0; border: 0; }
+.survey-form summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px;
+  color: var(--muted); font-size: 13px; cursor: pointer; list-style: none;
+}
+.survey-form summary::-webkit-details-marker { display: none; }
+.survey-form :is(textarea, select, .profile-grid input) {
+  width: 100%; padding: 8px 10px; border: 1px solid var(--job-line); border-radius: 8px;
+  color: var(--ink); background: var(--white); font: inherit; font-size: 16px; line-height: 1.45;
+}
+.survey-form textarea { min-height: 52px; resize: vertical; }
+.survey-form .profile-grid input { height: 40px; }
+.survey-form .survey-check, .survey-form .same-city-row {
+  display: flex; align-items: flex-start; gap: 8px; margin: 8px 0;
+  color: var(--muted); font-size: 13px; line-height: 1.5; font-weight: 400;
+}
+.survey-form :is(.survey-check, .same-city-row) input { flex: none; width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--job-accent); }
+.survey-controls { gap: 14px; }
+.survey-bottom { padding: 11px var(--gutter); }
 .survey-bottom .form-error:empty { display: none; }
-.survey-bottom .form-error { margin: 0 0 7px; min-height: 0; }
-.survey-bottom .survey-consent { margin: 0 0 9px; }
-.survey-count { font-size: 13px; color: #526975; }
-.survey-back { min-height: 40px; padding: 3px 6px 3px 0; font-size: 14px; }
-.survey-controls .primary-button { width: min(48%, 200px); margin: 0 0 0 auto; min-height: 44px; background: var(--accent); }
+.survey-bottom .form-error, .survey-bottom .survey-consent { margin: 0 0 8px; min-height: 0; }
+.survey-count { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.survey-back { min-height: 40px; display: inline-flex; align-items: center; gap: 3px; padding: 4px 0; font-size: 13px; }
+.survey-back svg { width: 16px; height: 16px; }
+.survey-controls .match-start { margin-left: auto; min-width: 130px; }
+.match-start:disabled { opacity: .55; cursor: default; }
 @media (max-width: 720px) {
-  .site-shell.survey-active { padding-bottom: max(80px, calc(env(safe-area-inset-bottom) + 68px)); }
-  .survey-active > .topbar { min-height: 52px; height: 52px; }
-  .profile-view.project-survey { width: calc(100% - 20px); padding: 0 0 4px; }
-  .survey-form { --gutter: 14px; border-radius: 14px; }
-  .survey-heading { padding-top: 9px; }
+  .site-shell.survey-active { padding-bottom: max(84px, calc(env(safe-area-inset-bottom) + 68px)); }
+  .profile-view.project-survey { width: calc(100% - 32px); padding: 6px 0 3px; }
+  .survey-form { --gutter: 15px; gap: 12px; }
+  .survey-heading h1 { margin: 4px 0; }
   .survey-heading p { font-size: 13px; }
-  .survey-track { margin-top: 11px; }
-  .survey-group { padding: 12px 0 15px; }
-  .project-chip { min-height: 36px; padding: 5px 10px; font-size: 13px; }
+  .survey-group { padding: 13px 0 15px; }
+  .survey-controls .match-start { min-width: 114px; }
   .survey-bottom { padding-block: 9px; }
 }
 @media (max-height: 480px) {
   .survey-active > .topbar { min-height: 40px; height: 40px; }
-  .survey-heading { padding-top: 3px; }
+  .profile-view.project-survey { padding-block: 0 3px; }
+  .survey-form { gap: 4px; }
   .survey-heading h1 { margin: 0; font-size: 21px; }
+  .survey-context, .survey-form .resume-entry { min-height: 24px; }
   .survey-heading p { display: none; }
-  .survey-track { margin-top: 6px; }
 }
 @media (min-width: 480px) and (max-width: 720px) and (max-height: 480px) {
   .site-shell.survey-active { padding-bottom: env(safe-area-inset-bottom); }

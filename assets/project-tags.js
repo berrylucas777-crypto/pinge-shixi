@@ -1,5 +1,9 @@
 /* Two steps share the same project vocabulary and keep independent answers. */
 (() => {
+  const groupIcons = new Map([
+    ['岗位方向', 'briefcase-business'], ['业务对象', 'users-round'], ['工作重点', 'target'],
+    ['技能工具', 'wrench'], ['业务场景', 'layout-grid'], ['项目阶段', 'milestone'],
+  ]);
   let catalogRequest;
   function catalog() {
     if (!catalogRequest) {
@@ -69,9 +73,13 @@
       this.form.dataset.step = this.step;
       this.form.querySelectorAll('[data-page]').forEach(el => { el.hidden = el.dataset.page !== this.step; });
       this.title.textContent = seeking ? '我想找的人' : '我做过的项目';
-      this.form.querySelector('[data-survey-progress]').textContent = seeking ? '第 2 步，共 2 步' : '第 1 步，共 2 步';
+      const page = seeking ? 2 : 1;
+      const progress = this.form.querySelector('[role="progressbar"]');
+      progress.setAttribute('aria-valuenow', page);
+      progress.setAttribute('aria-valuetext', '第 ' + page + ' 步，共 2 步');
+      progress.querySelector('[data-survey-progress]').textContent = page + ' / 2';
       this.form.querySelector('[data-survey-prompt]').textContent = seeking
-        ? '选你想请教的经验，方向不限可选“都可以”。'
+        ? '选你想向对方请教的项目经验，可多选。'
         : '选你愿意分享的经历，可多选，也可直接下一步。';
       this.submit.querySelector('[data-action-label]').textContent = seeking ? this.submit.dataset.finish : '下一步';
       this.drawGroups();
@@ -79,7 +87,8 @@
 
     drawGroups() {
       const open = this.step === 'seek'
-        ? '<button type="button" class="project-chip open-preference" data-open aria-pressed="false">都可以</button>'
+        ? '<button type="button" class="survey-any" data-open aria-pressed="false" aria-label="都可以" aria-describedby="' + this.root.id + '-any-hint">' +
+          '<strong>都可以</strong><span id="' + this.root.id + '-any-hint">不限对方的项目类型</span><span class="toggle-track" aria-hidden="true"></span></button>'
         : '';
       if (!this.catalog) {
         const status = this.loadFailed
@@ -103,17 +112,20 @@
       const sections = saved.length ? [...groups, {name: '其他已保存标签', options: saved}] : groups;
       this.root.innerHTML = open + sections.map((group, index) => {
         const name = escapeHtml(group.name);
+        const mark = '<span class="survey-group-mark" aria-hidden="true"><i data-survey-icon="' +
+          (groupIcons.get(group.name) || 'tag') + '"></i></span>';
         const id = this.root.id + '-group-' + index;
         const clear = this.step === 'seek' && index < groups.length
           ? '<button type="button" class="clear-group" data-clear="' + index + '" aria-label="不限' + name + '" hidden>不限此项</button>'
           : '';
         const chips = group.options.map(tag => {
           const label = escapeHtml(tag);
-          return '<button type="button" class="project-chip" data-tag="' + label + '" aria-pressed="false">' + label + '</button>';
+          return '<button type="button" class="filter-chip project-chip" data-tag="' + label + '" aria-pressed="false"><span>' + label + '</span></button>';
         }).join('');
         return '<section class="survey-group" role="group" aria-labelledby="' + id + '"><div class="group-heading"><h2 id="' +
-          id + '">' + name + '</h2>' + clear + '</div><div class="project-options">' + chips + '</div></section>';
+          id + '">' + mark + name + '</h2>' + clear + '</div><div class="project-options">' + chips + '</div></section>';
       }).join('');
+      window.lucide?.createIcons({nameAttr: 'data-survey-icon'});
       this.updateSelection();
       this.scroller.scrollTop = this.offsets[this.step];
     }
