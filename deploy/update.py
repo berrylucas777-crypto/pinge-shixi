@@ -20,6 +20,8 @@ UPLOAD = [
     "assets/exchange.js",
     "assets/partners.js",
     "server/intent.py",
+    "server/project_tags.py",
+    "assets/project-tags.js",
     "server/exchanges.py",
     "server/partners.py",
     "jobs.css",

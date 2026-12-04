@@ -33,7 +33,7 @@ from .mailer import email_configured, send_mail
 from .matching import rank_matches, score_pair
 from .partners import display_name
 from .intent import infer_tags, split_intro, topic_overlap
-from . import exchanges
+from . import exchanges, project_tags
 from .jobs import create_router as jobs_router
 from .job_catalog import load_if_fresh
 from .job_experiences import create_router as experiences_router
@@ -194,6 +194,9 @@ class VerifyBody(BaseModel):
 
 
 class OnboardBody(BaseModel):
+    tags: Optional[list[str]] = Field(default=None, max_length=project_tags.MAX_TAGS)
+    learn_tags: Optional[list[str]] = Field(default=None, max_length=project_tags.MAX_TAGS)
+    target_mode: Optional[Literal["topics", "tags", "open"]] = None
     experience: str = Field(default="", max_length=2000)
     looking_for: str = Field(default="", max_length=2000)
     ask_scope: Literal["matches", "pool", "off"] = "matches"
@@ -215,8 +218,9 @@ class ProfileBody(BaseModel):
     role: str = Field(default="", max_length=100)
     skills: str = Field(default="", max_length=1000)
     wants: str = Field(default="", max_length=1000)
-    tags: list[str] = Field(default_factory=list, max_length=20)
-    learn_tags: list[str] = Field(default_factory=list, max_length=20)
+    tags: Optional[list[str]] = Field(default=None, max_length=project_tags.MAX_TAGS)
+    learn_tags: Optional[list[str]] = Field(default=None, max_length=project_tags.MAX_TAGS)
+    target_mode: Optional[Literal["topics", "tags", "open"]] = None
     intro: str = Field(default="", max_length=3000)
     experience: str = Field(default="", max_length=2000)
     looking_for: str = Field(default="", max_length=2000)
@@ -275,9 +279,9 @@ def _clean_tags(values: list[str]) -> list[str]:
     result = []
     for value in values:
         tag = str(value).strip()[:24]
-        if tag and tag not in result:
+        if tag and tag not in {"都可以", "不限"} and tag not in result:
             result.append(tag)
-    return result[:20]
+    return result[:project_tags.MAX_TAGS]
 
 
 def _infer_tags(text: str) -> list[str]:
@@ -376,11 +380,8 @@ def _user_dict(row) -> Optional[dict]:
         return None
     data = dict(row)
     for key in ("tags", "learn_tags"):
-        try:
-            data[key] = json.loads(data.get(key) or "[]")
-        except json.JSONDecodeError:
-            data[key] = []
-    data["profile_complete"] = bool(data.get("experience") or data.get("looking_for"))
+        data[key] = project_tags.tag_list(data.get(key))
+    data["profile_complete"] = bool(data.get("experience") or data.get("looking_for") or data["tags"] or data["learn_tags"] or data.get("target_mode") == "open")
     data["is_seed"] = bool(data.get("is_seed"))
     data["is_pro"] = bool(data.get("is_pro"))
     data["prefer_same_city"] = bool(data.get("prefer_same_city"))
@@ -526,7 +527,7 @@ def live_pool_count() -> int:
     with connect() as conn:
         return conn.execute(
             "SELECT COUNT(*) n FROM users WHERE IFNULL(is_seed,0)=0 "
-            "AND (IFNULL(experience,'')!='' OR IFNULL(looking_for,'')!='') AND email NOT LIKE '%@pingo.local' "
+            f"AND {project_tags.PROFILE_SQL} AND email NOT LIKE '%@pingo.local' "
             f"AND {_pool_active_clause()}"
         ).fetchone()["n"]
 
@@ -644,7 +645,7 @@ def purge_seed_users() -> None:
 
 def list_candidates(exclude_id: int, *, live_only: bool = True, include_questions: bool = False) -> list[dict]:
     # Question-only profiles can receive matched offers without entering the directory of experience sharers.
-    scope = "(experience!='' OR looking_for!='')" if include_questions else "experience!=''"
+    scope = project_tags.PROFILE_SQL if include_questions else project_tags.OFFER_SQL
     query = "SELECT * FROM users WHERE id!=? AND name!='' AND " + scope
     if live_only:
         query += f" AND IFNULL(is_seed,0)=0 AND email NOT LIKE '%@pingo.local' AND {_pool_active_clause()}"
@@ -684,7 +685,7 @@ def settle_due_round() -> None:
             return
         rows = conn.execute(
             "SELECT id FROM users WHERE IFNULL(is_seed,0)=0 AND email NOT LIKE '%@pingo.local' "
-            "AND (IFNULL(experience,'')!='' OR IFNULL(looking_for,'')!='') AND IFNULL(pool_status,'active')='active'"
+            f"AND {project_tags.PROFILE_SQL} AND IFNULL(pool_status,'active')='active'"
         ).fetchall()
         ids = [row["id"] for row in rows]
         if len(ids) < _pool_min():
@@ -824,8 +825,8 @@ def _public_person(user: dict, viewer: dict) -> dict:
         "grade": user.get("grade") or "",
         "major": user.get("major") or "",
         "skills": user.get("skills") or user.get("experience") or "",
-        "experience": user.get("experience") or "",
-        "looking_for": user.get("looking_for") or "",
+        "experience": project_tags.offer_text(user),
+        "looking_for": project_tags.want_text(user),
         "tags": user.get("tags") or [],
         "letter": name[-2:] if name.startswith("搭子 ") else name[:1],
         "tone": user.get("tone") or "blue",
@@ -840,7 +841,7 @@ def serialize_me(user: dict) -> dict:
         "user": {key: user.get(key) for key in (
             "id", "email", "name", "school", "grade", "city", "major", "role", "skills", "wants",
             "tags", "learn_tags", "intro", "experience", "looking_for", "prefer_same_city", "referral_code",
-            "profile_complete", "ask_scope",
+            "profile_complete", "ask_scope", "target_mode",
         )},
         "is_payment_admin": _is_payment_admin(user),
         "is_data_admin": _is_data_admin(user),
@@ -1043,23 +1044,24 @@ def _save_profile(user_id: int, values: dict) -> dict:
     learn_tags = _clean_tags(values.get("learn_tags") or [])
     experience = (values.get("experience") or values.get("skills") or "").strip()
     looking_for = (values.get("looking_for") or values.get("wants") or "").strip()
-    if max(len(experience), len(looking_for)) < 2:
-        raise HTTPException(400, "写下你做过的事，或一个想请教的问题")
-    if not tags:
-        tags = infer_tags(experience)
-    if not learn_tags:
-        learn_tags = infer_tags(looking_for)
+    mode = values.get("target_mode") or "topics"
+    if mode == "tags" and not learn_tags:
+        raise HTTPException(422, "选择想找的标签，或选“都可以”")
+    if mode == "open" and learn_tags:
+        raise HTTPException(422, "“都可以”和具体的对方标签只能选一种")
+    if max(len(experience), len(looking_for)) < 2 and not (tags or learn_tags or mode == "open"):
+        raise HTTPException(400, "选一个项目标签、选“都可以”，或补充一句经历或问题")
     with connect() as conn:
         conn.execute(
             """
-            UPDATE users SET name=?,school=?,grade=?,city=?,major=?,role=?,skills=?,wants=?,tags=?,learn_tags=?,intro=?,
+            UPDATE users SET name=?,school=?,grade=?,city=?,major=?,role=?,skills=?,wants=?,tags=?,learn_tags=?,target_mode=?,intro=?,
               experience=?,looking_for=?,prefer_same_city=?,ask_scope=COALESCE(?,ask_scope),letter=?,updated_at=datetime('now') WHERE id=?
             """,
             (
                 values.get("name", "").strip() or "同学", values.get("school", "").strip(), values.get("grade", "").strip(),
                 values.get("city", "").strip(), values.get("major", "").strip(), values.get("role", "").strip(),
                 experience, looking_for,
-                json.dumps(tags, ensure_ascii=False), json.dumps(learn_tags, ensure_ascii=False), values.get("intro", "").strip(),
+                json.dumps(tags, ensure_ascii=False), json.dumps(learn_tags, ensure_ascii=False), mode, values.get("intro", "").strip(),
                 experience, looking_for, int(values.get("prefer_same_city", True)), values.get("ask_scope"),
                 (values.get("name", "").strip() or "同")[:1].upper(), user_id,
             ),
@@ -1078,7 +1080,10 @@ def onboard(body: OnboardBody, user: dict = Depends(current_user)):
     if experience == looking_for == body.intro.strip() and body.intro:
         experience, looking_for = split_intro(body.intro)
     values.update(experience=experience, skills=experience, looking_for=looking_for, wants=looking_for,
-                  intro=body.intro, ask_scope=body.ask_scope, tags=infer_tags(experience), learn_tags=infer_tags(looking_for))
+                  intro=body.intro, ask_scope=body.ask_scope,
+                  tags=body.tags if body.tags is not None else infer_tags(experience),
+                  learn_tags=body.learn_tags if body.learn_tags is not None else ([] if body.target_mode == "open" else infer_tags(looking_for)),
+                  target_mode=body.target_mode or ("tags" if body.learn_tags and not looking_for else "topics"))
     updated = _save_profile(user["id"], values)
     with connect() as conn:
         conn.execute("UPDATE users SET content_confirmed_at=datetime('now') WHERE id=?", (user["id"],))
@@ -1094,7 +1099,18 @@ def update_me(body: ProfileBody, user: dict = Depends(current_user)):
         if text in change or alias in change:
             value = change[text] if text in change else change[alias]
             change.update({text: value, alias: value})
-            change.setdefault(tags, infer_tags(value))
+            # Preserve explicit saved tags when an older client only edits the note.
+            if (tags == "learn_tags" and user.get("target_mode") in {"open", "tags"}) or (
+                    user.get(tags) and user[tags] != infer_tags(user.get(text) or "")):
+                change.setdefault(tags, user.get(tags) or [])
+            else:
+                change.setdefault(tags, infer_tags(value))
+    if change.get("target_mode") == "open" and "learn_tags" not in body.model_fields_set:
+        change["learn_tags"] = []
+    if "learn_tags" in body.model_fields_set and not change.get("target_mode"):
+        has_question = change.get("looking_for", user.get("looking_for"))
+        picked = user.get("target_mode") == "tags" or not has_question
+        change["target_mode"] = "tags" if change["learn_tags"] and picked else "topics"
     return serialize_me(_save_profile(user["id"], {**user, **change}))
 
 
@@ -1112,6 +1128,12 @@ def delete_me(request: Request, response: Response, user: dict = Depends(current
         conn.execute("DELETE FROM users WHERE id=?", (user["id"],))
     response.delete_cookie(COOKIE_NAME, path="/")
     return {"ok": True}
+
+
+@app.get("/api/talk/project-tags")
+def project_tag_options():
+    return {"groups": [{"name": name, "options": list(options)} for name, options in project_tags.GROUPS.items()],
+            "legacy": project_tags.LEGACY}
 
 
 @app.post("/api/me/parse-intro", dependencies=[Depends(current_user)])
@@ -1198,7 +1220,7 @@ def members(q: str = "", tag: str = "", city: str = "", grade: str = "", major: 
         if major and candidate.get("major") != major:
             continue
         if question:
-            relevance, _ = topic_overlap(question[:600], candidate.get("experience", ""), (), candidate.get("tags") or [])
+            relevance, _ = topic_overlap(question[:600], project_tags.offer_text(candidate), (), candidate.get("tags") or [])
             if not relevance or candidate.get("ask_scope") != "pool":
                 continue
             candidate["relevance"] = relevance
@@ -1218,7 +1240,7 @@ def member_detail(candidate_id: int, user: dict = Depends(current_user)):
     if (
         not candidate
         or candidate_id == user["id"]
-        or not candidate.get("experience")
+        or not project_tags.offer_text(candidate)
         or (not user.get("profile_complete") and (candidate.get("ask_scope") != "pool" or candidate.get("pool_status") != "active"))
         or candidate.get("is_seed")
         or str(candidate.get("email") or "").endswith("@pingo.local")
@@ -1313,7 +1335,7 @@ def commit_import(body: ImportCommitBody, admin: dict = Depends(data_admin)):
             "INSERT INTO import_batches(source_name,source_format,imported_count,skipped_count,imported_by) VALUES(?,?,?,?,?)",
             (body.source_name.strip(), body.source_format, len(rows), len(body.rows) - len(rows), admin["email"]),
         )
-        profile_ids = [row["id"] for row in conn.execute("SELECT id FROM users WHERE experience!='' AND is_seed=0").fetchall()]
+        profile_ids = [row["id"] for row in conn.execute(f"SELECT id FROM users WHERE {project_tags.PROFILE_SQL} AND is_seed=0").fetchall()]
     for user_id in profile_ids:
         profile = get_user(user_id)
         if profile:

@@ -1,44 +1,47 @@
 from __future__ import annotations
 
-import json
-import re
 from typing import Optional
 
 from . import jev
 from .intent import topic_overlap
-
-def _split(text: str) -> list[str]:
-    return [part.strip() for part in re.split(r"[\s,，、/|；;]+", text or "") if part.strip()]
+from .project_tags import offer_text, want_text, selected_evidence, tag_list, canonical_tags
 
 
-def _norm_tags(tags) -> list[str]:
-    if isinstance(tags, str):
-        try:
-            tags = json.loads(tags)
-        except json.JSONDecodeError:
-            tags = _split(tags)
-    return [str(tag).strip() for tag in (tags or []) if str(tag).strip()]
+def _directional_evidence(seeker, sharer):
+    wanted = canonical_tags(seeker.get("learn_tags"))
+    if seeker.get("target_mode") == "tags":
+        labels = selected_evidence(wanted, sharer)
+        return 4 * len(labels), labels
+    return topic_overlap(want_text(seeker), offer_text(sharer), wanted, canonical_tags(sharer.get("tags")))
 
 
 def score_pair(user: dict, candidate: dict, preferred_id: Optional[int] = None) -> dict:
-    want = user.get("looking_for") or user.get("wants") or ""
-    offer = candidate.get("experience") or candidate.get("skills") or ""
-    other_want = candidate.get("looking_for") or candidate.get("wants") or ""
-    my_offer = user.get("experience") or user.get("skills") or ""
-    direct, topics = topic_overlap(want, offer, _norm_tags(user.get("learn_tags")), _norm_tags(candidate.get("tags")))
-    reverse, _ = topic_overlap(other_want, my_offer, _norm_tags(candidate.get("learn_tags")), _norm_tags(user.get("tags")))
+    offer, other_want = offer_text(candidate), want_text(candidate)
+    direct, topics = _directional_evidence(user, candidate)
+    reverse, reverse_topics = _directional_evidence(candidate, user)
+    picked = user.get("target_mode") == "tags"
+    if (picked and not direct) or (user.get("target_mode") == "open" and not offer):
+        reverse = 0
+    open_match = user.get("target_mode") == "open" and bool(offer) and not (direct or reverse)
     city = bool(user.get("prefer_same_city", True) and user.get("city") and user["city"] == candidate.get("city"))
     preferred = preferred_id == candidate["id"]
     score = min(99, min(65, 6 * direct) + min(22, 2 * reverse) + 2 * city + 9 * preferred)
     direction = "mutual" if direct and reverse else "ask" if direct else "offer" if reverse else ""
-    if direct:
-        reason = f"你的问题涉及{'、'.join(topics[:2]) or '相近的项目内容'}，可以从对方的这段经历问起。"
+    if open_match:
+        direction = "ask"
+        score = 1 + int(city)
+        reason = "你选择了“都可以”，可以从对方愿意分享的项目聊起。"
+    elif direct:
+        if picked:
+            reason = f"你选的{'、'.join(topics[:6])}与对方的项目经历相符。"
+        else:
+            reason = f"你的问题涉及{'、'.join(topics[:2]) or '相近的项目内容'}，可以从对方的这段经历问起。"
         if reverse:
             reason += "你也有对方想了解的项目经历。"
     else:
         reason = "对方想了解的内容与你做过的事相关，可以从你的项目聊起。" if reverse else ""
     return {"candidate_id": candidate["id"], "score": score, "reason": reason, "can_share": offer,
-            "wants": other_want, "shared_tags": topics[:4], "direction": direction, "relevant": bool(direct or reverse)}
+            "wants": other_want, "shared_tags": (topics or reverse_topics)[:8], "direction": direction, "relevant": bool(direct or reverse or open_match)}
 
 
 SHORTLIST = 8
@@ -56,9 +59,9 @@ def _card(person: dict) -> dict:
         "role": (person.get("role") or "")[:80],
         "city": person.get("city") or "",
         "grade": person.get("grade") or "",
-        "experience": (person.get("experience") or person.get("skills") or "")[:400],
-        "looking_for": (person.get("looking_for") or person.get("wants") or "")[:400],
-        "tags": _norm_tags(person.get("tags"))[:8],
+        "experience": offer_text(person)[:400],
+        "looking_for": want_text(person)[:400],
+        "tags": tag_list(person.get("tags"))[:8],
     }
 
 
@@ -158,7 +161,7 @@ def rank_matches(user: dict, candidates: list[dict], preferred_id: Optional[int]
     recalled = [score_pair(user, candidate, preferred_id) for candidate in candidates]
     recalled = [item for item in recalled if item["relevant"]]
     recalled.sort(key=lambda item: item["score"], reverse=True)
-    if not recalled or not jev.configured():
+    if user.get("target_mode") in {"tags", "open"} or not recalled or not jev.configured():
         return recalled
     people = {person["id"]: person for person in candidates}
     shortlist = recalled[:SHORTLIST]

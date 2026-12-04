@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 
 from .db import connect
 from .intent import topic_overlap
+from .project_tags import tag_list
 
 Purpose = Literal["consult", "prepare"]
 OPEN = {"chatting", "accepted"}
@@ -64,6 +65,12 @@ _GENERIC = re.compile(r"\b(?:intern(?:ship)?|senior|junior|engineer|graduate|cam
                       r"字节跳动|实习生?|校招|社招|工程师|高级|经理|招聘", re.I)
 
 
+def member_project_evidence(person):
+    note = person.get("experience") or ""
+    extra = [tag for tag in tag_list(person.get("tags")) if tag not in note]
+    return " · ".join(part for part in (note, "、".join(extra)) if part)
+
+
 def experience_score(title, text):
     return topic_overlap(_GENERIC.sub(" ", title), _GENERIC.sub(" ", text or ""))
 
@@ -87,18 +94,18 @@ def job_people(conn, job, purpose, uid, label):
     joined = bool(uid and signal_exists(conn, job["id"], uid, purpose))
     if purpose == "prepare" and not job["active"]:
         return {"people": [], "total": 0, "joined": joined, "purpose": purpose, "accepting": False}
-    rows = conn.execute("""SELECT u.id,u.name,u.email,u.experience,u.pool_status,u.ask_scope,t.topic,
+    rows = conn.execute("""SELECT u.id,u.name,u.email,u.experience,u.tags,u.pool_status,u.ask_scope,t.topic,
         i.user_id IS NOT NULL AS opted FROM users u
         LEFT JOIN talk_topics t ON t.user_id=u.id LEFT JOIN job_partner_intents i
         ON i.user_id=u.id AND i.job_id=? AND i.purpose=?
         WHERE u.id!=? AND u.is_seed=0 AND u.email NOT LIKE '%@pingo.local'
         AND (i.user_id IS NOT NULL OR (?='consult' AND (t.user_id IS NOT NULL
-          OR (?!=0 AND u.pool_status='active' AND u.ask_scope='pool' AND u.experience!=''))))
+          OR (?!=0 AND u.pool_status='active' AND u.ask_scope='pool' AND (u.experience!='' OR u.tags!='[]')))))
         ORDER BY u.id""", (job["id"], purpose, uid, purpose, uid))
     ranked = []
     for row in rows:
         topic = row["topic"] or ""
-        member = row["experience"] if uid and row["pool_status"] == "active" and row["ask_scope"] == "pool" else ""
+        member = member_project_evidence(dict(row)) if uid and row["pool_status"] == "active" and row["ask_scope"] == "pool" else ""
         ts, tt = experience_score(job["title"], topic) if purpose == "consult" else (0, [])
         ms, mt = experience_score(job["title"], member) if purpose == "consult" else (0, [])
         if not (row["opted"] or ts or ms):

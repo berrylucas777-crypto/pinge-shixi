@@ -16,9 +16,9 @@
     <meta name="twitter:description" content="聊聊实习日常和换方向的下一步。" /><meta name="twitter:image" content="https://shixi.seu-link.fit/assets/pingo-mascot.webp" />
     <title>拼个实习 · 问问做过的人</title>
     <link rel="icon" href="assets/pingo-mascot.webp" />
-    <link rel="stylesheet" href="styles.css?v=20261203.2" />
-    <link rel="stylesheet" href="jobs.css?v=20261203.2" />
-    <link rel="stylesheet" href="assets/exchange.css?v=20261203.2" />
+    <link rel="stylesheet" href="styles.css?v=20261203.3" />
+    <link rel="stylesheet" href="jobs.css?v=20261203.3" />
+    <link rel="stylesheet" href="assets/exchange.css?v=20261203.3" />
   </head>
   <body>
     <div class="site-shell">
@@ -76,7 +76,7 @@
           <div class="match-entry">
             <div class="match-prompt"><span class="match-kicker"><i data-lucide="users-round" aria-hidden="true"></i> 一对一经验交流</span>
               <h1 id="communityGuestTitle">匹配一个聊得上的搭子</h1>
-              <p id="matchPrompt">带上一个想问的问题，找到做过相关项目的人。</p>
+              <p id="matchPrompt">选几个项目标签，找到可以交流经验的人。</p>
             </div>
             <button id="joinCommunity" type="button" class="match-start">匹配搭子 <i data-lucide="arrow-right" aria-hidden="true"></i></button>
           </div>
@@ -137,40 +137,45 @@
         </section>
 
         <section class="profile-view is-hidden" id="profileView" aria-labelledby="profileTitle">
-          <div class="profile-intro">
-            <div>
-              <h1 id="profileTitle">按经历找搭子</h1>
-              <p>写一句做过的事、想问的问题，也可以只写其中一个。</p>
-            </div>
+          <div class="profile-intro picker-heading">
+            <div><h1 id="profileTitle">按项目经历匹配</h1><p>左右两栏都可多选，只选一栏也能开始。</p></div>
+            <button type="button" class="resume-entry" id="resumeKeywords" data-resume-keywords title="上传简历提取经历标签"><i data-lucide="file-up" aria-hidden="true"></i>上传简历提取标签</button>
           </div>
-          <form class="profile-card" id="profileForm">
-            <div id="introStep"><label for="profileIntro">我的经历或问题</label>
-              <textarea id="profileIntro" class="intro-draft intro-draft-compact" name="intro" rows="2" maxlength="2000" placeholder="我做过 SQL 留存分析，想知道增长产品怎么排需求。"></textarea></div>
-            <div id="intentReview" class="is-hidden">
-              <label for="offerReview">我做过</label><textarea id="offerReview" rows="2" maxlength="2000" placeholder="可以留空"></textarea>
-              <label for="askReview">我想请教</label><textarea id="askReview" rows="2" maxlength="2000" placeholder="可以留空"></textarea>
-              <label class="remember-row"><input type="checkbox" id="allowPoolAsk">允许其他已登录的人按经历找到我并提问</label>
-              <label class="remember-row"><input type="checkbox" id="profileContentConsent">我同意向参加推荐的成员展示这份资料，已去除隐私和未公开信息</label>
+          <form class="profile-card project-form" id="profileForm">
+            <div id="onboardProjectTags" class="project-picker"></div>
+            <details class="project-notes" id="profileNotes"><summary>补充经历或问题（选填）</summary>
+              <div id="introStep"><label for="profileIntro">用一句话介绍</label>
+                <textarea id="profileIntro" name="intro" rows="2" maxlength="2000" placeholder="例如，做过留存分析，想请教增长策略。"></textarea>
+                <button type="button" class="talk-link" id="parseProfileIntro">整理成经历和问题</button></div>
+              <div id="intentReview" class="is-hidden">
+                <label for="offerReview">我的项目经历</label><textarea id="offerReview" rows="2" maxlength="2000"></textarea>
+                <label for="askReview">我想请教的问题</label><textarea id="askReview" rows="2" maxlength="2000"></textarea>
+              </div>
+            </details>
+            <div class="match-permissions">
+              <label class="remember-row"><input type="checkbox" id="profileContentConsent">同意向匹配成员展示以上资料，内容已脱敏</label>
+              <label class="remember-row"><input type="checkbox" id="allowPoolAsk">也允许其他已登录成员按经历找到我</label>
             </div>
             <p class="form-error" id="profileError" role="alert"></p>
-            <button class="primary-button" type="submit" id="profileSubmit"><span>整理我的介绍</span><span class="arrow" aria-hidden="true">→</span></button>
+            <button class="primary-button" type="submit" id="profileSubmit"><span>开始匹配</span><span aria-hidden="true">→</span></button>
           </form>
         </section>
 
         <section class="profile-view is-hidden" id="archiveView" aria-labelledby="archiveTitle">
-          <div class="profile-intro">
-            <div>
-              <h1 id="archiveTitle">我的档案</h1>
-              <p>推荐会参考你做过的事，以及你现在想弄清的问题。</p>
-            </div>
+          <div class="profile-intro picker-heading">
+            <div><h1 id="archiveTitle">我的档案</h1><p>调整项目标签，下次匹配会参考这里的选择。</p></div>
+            <button type="button" class="resume-entry" data-resume-keywords><i data-lucide="file-up" aria-hidden="true"></i>上传简历提取标签</button>
           </div>
-          <form class="profile-card" id="archiveForm">
+          <form class="profile-card project-form" id="archiveForm">
+            <div id="archiveProjectTags" class="project-picker"></div>
+            <details class="project-notes" id="archiveNotes"><summary>补充经历或问题（选填）</summary>
             <label for="archiveExperience">我做过</label>
             <textarea id="archiveExperience" name="experience" class="intro-draft intro-draft-compact" rows="2" maxlength="2000" placeholder="做过什么项目、能分享什么"></textarea>
             <label for="archiveLooking">我想请教</label>
             <textarea id="archiveLooking" name="looking_for" class="intro-draft intro-draft-compact" rows="2" maxlength="2000" placeholder="想向做过的人问什么"></textarea>
+            </details>
             <label for="archiveAskScope">谁可以向我提问</label><select id="archiveAskScope"><option value="matches">本轮推荐中的人</option><option value="pool">按经历找到我的已登录用户</option><option value="off">暂停池内邀请</option></select>
-            <details class="archive-options"><summary>补充个人资料和标签（选填）</summary>
+            <details class="archive-options"><summary>补充个人资料（选填）</summary>
             <div class="profile-grid">
               <div>
                 <label for="archiveName">称呼</label>
@@ -198,10 +203,6 @@
               </div>
             </div>
             <label class="same-city-row"><input type="checkbox" id="archiveSameCity" checked /> 同样适合时优先推荐同城成员</label>
-            <p class="chip-label">擅长标签</p>
-            <div class="filter-row profile-tags" id="archiveSkillTags" aria-label="擅长标签"></div>
-            <p class="chip-label">想学习的标签</p>
-            <div class="filter-row profile-tags" id="archiveLearnTags" aria-label="想学习的标签"></div>
             </details>
             <p class="form-error" id="archiveError" role="alert"></p>
             <button class="primary-button" type="submit">
@@ -217,7 +218,7 @@
               <h1 id="resultsTitle">为你匹配的搭子</h1>
               <p id="resultsLead">先看看对方做过什么，再决定想问的问题。</p>
             </div>
-            <button class="talk-link" type="button" data-destination="community">回到找搭子</button>
+            <div class="result-links"><button class="talk-link" type="button" id="editMatchTags">调整匹配标签</button><button class="talk-link" type="button" data-destination="community">回到找搭子</button></div>
           </div>
 
           <div class="view-tabs" role="tablist" aria-label="结果视图">
@@ -326,9 +327,10 @@
       <p id="chatFeedback" class="chat-feedback" role="status"></p>
     </dialog>
     <script src="assets/lucide.min.js"></script>
-    <script src="app.js?v=20261203.2"></script>
-    <script src="assets/exchange.js?v=20261203.2"></script>
-    <script src="assets/partners.js?v=20261203.2"></script>
-    <script src="jobs.js?v=20261203.2"></script>
+    <script src="assets/project-tags.js?v=20261203.3"></script>
+    <script src="app.js?v=20261203.3"></script>
+    <script src="assets/exchange.js?v=20261203.3"></script>
+    <script src="assets/partners.js?v=20261203.3"></script>
+    <script src="jobs.js?v=20261203.3"></script>
   </body>
 </html>

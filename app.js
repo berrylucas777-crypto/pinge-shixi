@@ -29,7 +29,10 @@ const filterCity = document.querySelector('#filterCity');
 const filterGrade = document.querySelector('#filterGrade');
 const filterMajor = document.querySelector('#filterMajor');
 
-const TAG_OPTIONS = ['AI', '产品', '开发', '增长', '求职交流', 'ToB', 'Agent', 'VLM', '推荐', '安全'];
+const onboardingTags = new ProjectTagPicker(document.querySelector('#onboardProjectTags'));
+const archiveTags = new ProjectTagPicker(document.querySelector('#archiveProjectTags'));
+let formOwner;
+let formQuestion = '';
 
 let toastTimer;
 let sheetTrigger, sheetScrollLock;
@@ -42,8 +45,6 @@ let loginBusy = false;
 let loginRevision = 0;
 let loginTrigger, loginScrollLock, loginTimer;
 const codeCooldowns = new Map();
-let selectedTags = [];
-let selectedLearnTags = [];
 let filterOptions = { cities: [], grades: [], majors: [] };
 let pool = { count: 0, waiting: true, next_match_label: '周一 21:00', match_hour: 21, schedule_label: '每周一、周三 21:00' };
 
@@ -235,20 +236,21 @@ function setResultsView(view) {
   if (!showMatches) loadMembers().catch(error => showToast(error.message));
 }
 
-function renderTags(containerId, selected, attr) {
-  const el = document.querySelector(containerId);
-  if (!el) return;
-  el.innerHTML = TAG_OPTIONS.map((tag) => (
-    `<button class="filter-chip${selected.includes(tag) ? ' is-active' : ''}" type="button" data-${attr}="${escapeHtml(tag)}">${escapeHtml(tag)}</button>`
-  )).join('');
-}
-
 function fillProfileForm() {
   const user = me?.user || {};
-  profileForm.profileIntro.value = user.intro || window.PingoTalk.currentQuestion() || user.experience || user.looking_for || '';
-  document.querySelector('#introStep').classList.remove('is-hidden');
-  document.querySelector('#intentReview').classList.add('is-hidden');
-  document.querySelector('#profileSubmit span').textContent = '整理我的介绍';
+  const question = window.PingoTalk.currentQuestion();
+  const owner = user.id ?? null;
+  if (formOwner === owner && formQuestion === question) return;
+  formOwner = owner;
+  formQuestion = question;
+  onboardingTags.set(user);
+  profileForm.profileIntro.value = user.intro || '';
+  const hasNotes = Boolean(user.experience || user.looking_for || question);
+  document.querySelector('#offerReview').value = user.experience || '';
+  document.querySelector('#askReview').value = user.looking_for || question;
+  document.querySelector('#introStep').classList.toggle('is-hidden', hasNotes);
+  document.querySelector('#intentReview').classList.toggle('is-hidden', !hasNotes);
+  document.querySelector('#profileNotes').open = Boolean(question);
   profileError.textContent = '';
   document.querySelector('#allowPoolAsk').checked = user.ask_scope === 'pool';
   document.querySelector('#profileContentConsent').checked = false;
@@ -266,10 +268,8 @@ function fillArchiveForm() {
   archiveForm.archiveExperience.value = user.experience || user.skills || '';
   archiveForm.archiveLooking.value = user.looking_for || user.wants || '';
   archiveForm.archiveSameCity.checked = user.prefer_same_city !== false;
-  selectedTags = [...(user.tags || [])];
-  selectedLearnTags = [...(user.learn_tags || [])];
-  renderTags('#archiveSkillTags', selectedTags, 'tag');
-  renderTags('#archiveLearnTags', selectedLearnTags, 'learn');
+  archiveTags.set(user);
+  document.querySelector('#archiveNotes').open = Boolean(user.experience || user.looking_for);
 }
 
 function hintHtml(person) {
@@ -383,9 +383,20 @@ async function renewPool() {
   }
 }
 
+function matchIntentSummary(user) {
+  if (user?.target_mode === 'open') return '对方的项目方向都可以。';
+  const tags = user?.learn_tags || [];
+  if (user?.target_mode === 'tags' && tags.length) {
+    const preview = tags.slice(0, 4).join('、');
+    return '我想找 · ' + preview + (tags.length > 4 ? ' 等 ' + tags.length + ' 个标签' : '');
+  }
+  const question = user?.looking_for || tags.join('、');
+  if (question) return '我想请教 · ' + question;
+  return user?.profile_complete ? '找到想了解你这段经历的人。' : '选几个项目标签，找到可以交流经验的人。';
+}
+
 function renderMatches() {
-  const lead = document.querySelector('#resultsLead');
-  lead.textContent = me?.user?.looking_for ? '我想请教 · ' + me.user.looking_for : '从做过的项目，找到值得聊的人。';
+  document.querySelector('#resultsLead').textContent = matchIntentSummary(me?.user);
   matchDeck.classList.toggle('has-five', matches.length >= 5);
   if (!matches.length) {
     matchDeck.innerHTML = poolWaitCard();
@@ -658,50 +669,78 @@ otpInput.addEventListener('input', () => {
   otpInput.removeAttribute('aria-invalid');
 });
 
-profileForm.addEventListener('submit', async (event) => {
+async function parseProfileIntro() {
+  const text = profileForm.profileIntro.value.trim();
+  const {profile} = await api('/api/talk/preview-intro', {method:'POST',body:JSON.stringify({text})});
+  document.querySelector('#offerReview').value = profile.experience;
+  document.querySelector('#askReview').value = profile.looking_for;
+  document.querySelector('#introStep').classList.add('is-hidden');
+  document.querySelector('#intentReview').classList.remove('is-hidden');
+}
+
+document.querySelector('#parseProfileIntro').onclick = async event => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  try {
+    await parseProfileIntro();
+    profileError.textContent = '';
+    document.querySelector('#offerReview').focus();
+  } catch (error) { profileError.textContent = error.message; }
+  finally { button.disabled = false; }
+};
+document.querySelectorAll('[data-resume-keywords]').forEach(button => {
+  button.onclick = () => showToast('尚在开发中');
+});
+document.querySelector('#editMatchTags').onclick = showArchive;
+
+profileForm.addEventListener('submit', async event => {
   event.preventDefault();
   profileError.textContent = '';
-  const review = document.querySelector('#intentReview');
   const submit = document.querySelector('#profileSubmit');
+  if (submit.disabled) return;
   submit.disabled = true;
   try {
     const intro = profileForm.profileIntro.value.trim();
-    if (review.classList.contains('is-hidden')) {
-      const {profile} = await api('/api/talk/preview-intro', {method:'POST',body:JSON.stringify({text:intro})});
-      document.querySelector('#offerReview').value = profile.experience;
-      document.querySelector('#askReview').value = profile.looking_for;
-      document.querySelector('#introStep').classList.add('is-hidden');
-      review.classList.remove('is-hidden');
-      submit.querySelector('span').textContent = '确认并查看推荐';
-      document.querySelector('#offerReview').focus();
-      return;
-    }
+    if (intro && document.querySelector('#intentReview').classList.contains('is-hidden')) await parseProfileIntro();
     const draft = {
-      intro, experience:document.querySelector('#offerReview').value.trim(),
+      ...onboardingTags.value(), intro,
+      experience:document.querySelector('#offerReview').value.trim(),
       looking_for:document.querySelector('#askReview').value.trim(),
       ask_scope:document.querySelector('#allowPoolAsk').checked ? 'pool' : 'matches',
       content_confirmed:document.querySelector('#profileContentConsent').checked,
     };
-    if (!draft.content_confirmed) { profileError.textContent = '请先确认这份资料的展示范围。'; return; }
-    if (Math.max(draft.experience.length, draft.looking_for.length) < 2) { profileError.textContent = '写下一段经历或一个想问的问题。'; return; }
+    if (!draft.tags.length && !draft.learn_tags.length && draft.target_mode !== 'open' && Math.max(draft.experience.length, draft.looking_for.length) < 2) {
+      profileError.textContent = '选一个标签、选“都可以”，或补充一句经历或问题。';
+      return;
+    }
+    if (!draft.content_confirmed) {
+      profileError.textContent = '请先确认这份资料的展示范围。';
+      document.querySelector('#profileContentConsent').focus();
+      return;
+    }
     const guestDraft = !me?.user;
+    const notesOpen = document.querySelector('#profileNotes').open;
+    const {groupIndex, expanded} = onboardingTags;
     const restore = () => {
       showProfile();
-      profileForm.profileIntro.value = draft.intro;
+      onboardingTags.set(draft, groupIndex, expanded);
+      profileForm.profileIntro.value = intro;
       document.querySelector('#offerReview').value = draft.experience;
       document.querySelector('#askReview').value = draft.looking_for;
+      const hasNotes = Boolean(draft.experience || draft.looking_for);
+      document.querySelector('#introStep').classList.toggle('is-hidden', hasNotes);
+      document.querySelector('#intentReview').classList.toggle('is-hidden', !hasNotes);
+      document.querySelector('#profileNotes').open = notesOpen;
       document.querySelector('#allowPoolAsk').checked = draft.ask_scope === 'pool';
       document.querySelector('#profileContentConsent').checked = draft.content_confirmed;
-      document.querySelector('#introStep').classList.add('is-hidden');
-      review.classList.remove('is-hidden');
-      submit.querySelector('span').textContent = '确认并查看推荐';
     };
-    await window.PingoTalk.withAccount('验证邮箱后保存这份介绍，参加个人推荐。', async () => {
+    await window.PingoTalk.withAccount('验证邮箱后保存你的选择，并按项目经历匹配搭子。', async () => {
       if (guestDraft && me.user.profile_complete) {
-        restore(); profileError.textContent = '账号已有档案，再次确认会用这份介绍更新推荐。'; return;
+        restore(); profileError.textContent = '账号已有档案，再次确认会用当前选择更新匹配。'; return;
       }
       me = await api('/api/me/onboard', {method:'POST',body:JSON.stringify(draft)});
-      await window.PingoJobs.navigate('matches', true);
+      formOwner = undefined;
+      await window.PingoJobs.navigate('matches',true);
     }, restore);
   } catch (error) { profileError.textContent = error.message; }
   finally { submit.disabled = false; }
@@ -724,13 +763,12 @@ archiveForm.addEventListener('submit', async (event) => {
         looking_for: archiveForm.archiveLooking.value.trim(),
         ask_scope: document.querySelector('#archiveAskScope').value,
         prefer_same_city: archiveForm.archiveSameCity.checked,
-        tags: selectedTags,
-        learn_tags: selectedLearnTags,
+        ...archiveTags.value(),
         skills: archiveForm.archiveExperience.value.trim().slice(0, 80),
         wants: archiveForm.archiveLooking.value.trim().slice(0, 80),
       }),
     });
-    await window.PingoJobs.navigate('matches');
+    await window.PingoJobs.navigate('matches', true);
     showToast('档案已保存');
   } catch (error) {
     archiveError.textContent = error.message;
@@ -738,33 +776,13 @@ archiveForm.addEventListener('submit', async (event) => {
 });
 
 
-document.querySelector('#archiveSkillTags').addEventListener('click', (event) => {
-  const chip = event.target.closest('[data-tag]');
-  if (!chip) return;
-  const tag = chip.dataset.tag;
-  selectedTags = selectedTags.includes(tag)
-    ? selectedTags.filter((item) => item !== tag)
-    : [...selectedTags, tag];
-  renderTags('#archiveSkillTags', selectedTags, 'tag');
-});
-
-document.querySelector('#archiveLearnTags').addEventListener('click', (event) => {
-  const chip = event.target.closest('[data-learn]');
-  if (!chip) return;
-  const tag = chip.dataset.learn;
-  selectedLearnTags = selectedLearnTags.includes(tag)
-    ? selectedLearnTags.filter((item) => item !== tag)
-    : [...selectedLearnTags, tag];
-  renderTags('#archiveLearnTags', selectedLearnTags, 'learn');
-});
-
 document.querySelector('#brandButton').addEventListener('click', () => { window.PingoTalk.clearSearch(); window.PingoJobs.navigate('community'); });
 matchesTab.addEventListener('click', () => setResultsView('matches'));
 exploreTab.addEventListener('click', () => setResultsView('explore'));
 
 document.querySelector('#aboutButton').addEventListener('click', () => {
   openSheet('<img class="brand-dialog-mark" alt="" src="assets/pingo-mascot.webp"><h2 id="sheetTitle">拼个实习怎么玩</h2>' +
-    '<p>点“匹配搭子”，写一句做过的项目或想请教的问题。推荐卡会告诉你对方做过什么、为什么适合聊。</p>' +
+    '<p>点“匹配搭子”，选自己做过和想找的项目标签，也可以补充具体问题。推荐卡会告诉你对方做过什么、为什么适合聊。</p>' +
     '<p>从推荐卡或具体岗位发出邀请。对方同意后，在“我的搭子”一对一聊天，也可以只回复一次。</p>' +
     '<button id="closeBrandInfo" class="primary-button">回去逛逛</button>');
   document.querySelector('#closeBrandInfo').onclick = closeSheet;
@@ -848,9 +866,6 @@ document.querySelectorAll('#filterRow .filter-chip').forEach((chip) => {
 [filterCity, filterGrade, filterMajor].forEach((select) => {
   select.addEventListener('change', loadMembers);
 });
-
-renderTags('#archiveSkillTags', selectedTags, 'tag');
-renderTags('#archiveLearnTags', selectedLearnTags, 'learn');
 
 document.querySelector('#closeSheet').addEventListener('click', closeSheet);
 sheetBackdrop.addEventListener('click', closeSheet);

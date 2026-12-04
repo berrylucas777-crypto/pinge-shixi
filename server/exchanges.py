@@ -110,7 +110,7 @@ def create_invite(user, body, mail, app_url, rate_limit):
             raise HTTPException(404, "没有找到这位成员")
         match = conn.execute("SELECT 1 FROM matches WHERE user_id=? AND candidate_id=?",
                              (user["id"], body.recipient_id)).fetchone()
-        open_pool = target["pool_status"] == "active" and target["ask_scope"] == "pool" and target["experience"]
+        open_pool = target["pool_status"] == "active" and target["ask_scope"] == "pool" and partners.member_project_evidence(dict(target))
         matched = target["ask_scope"] != "off" and match and score_pair(user, dict(target))["relevant"]
         job = partners.context_job(conn, body.job_id) if body.job_id else None
         if job and body.purpose == "prepare" and not job["active"]:
@@ -124,7 +124,7 @@ def create_invite(user, body, mail, app_url, rate_limit):
             allowed = partners.signal_exists(conn, job["id"], body.recipient_id, body.purpose)
             if body.purpose == "consult":
                 allowed = allowed or partners.experience_score(job["title"], target["has_topic"])[0] or (
-                    open_pool and partners.experience_score(job["title"], target["experience"])[0])
+                    open_pool and partners.experience_score(job["title"], open_pool)[0])
         if not allowed:
             raise HTTPException(403, "对方目前没有开放这个提问入口")
         old = conn.execute("""SELECT * FROM exchanges WHERE sender_id=? AND recipient_id=?

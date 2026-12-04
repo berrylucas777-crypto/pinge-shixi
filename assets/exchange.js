@@ -117,7 +117,7 @@
 
   async function home() {
     const id = ++generation;
-    $('#matchPrompt').textContent = me?.user?.looking_for ? '我想请教 · ' + me.user.looking_for : '带上一个想问的问题，找到做过相关项目的人。';
+    $('#matchPrompt').textContent = matchIntentSummary(me?.user);
     $('#questionJob').innerHTML = jobLink(job);
     $('#topicTitle').textContent = q ? '能聊这个问题的人' : '开放话题';
     if (sharedKey) renderShared(sharedKey); else $('#sharedQuestion').replaceChildren();
@@ -163,7 +163,11 @@
   }
   function startMatch(match) {
     const p = match.person;
-    if (match.direction !== 'offer') return askPerson(p.id, p.name, match.can_share);
+    if (match.direction !== 'offer') {
+      const topic = (match.shared_tags || []).slice(0, 3).join('、');
+      const opener = me?.user?.looking_for || (topic ? '想请教你做过的' + topic + '项目。' : '想请教你做过的项目。') + '你当时主要负责哪一部分？';
+      return askPerson(p.id, p.name, match.can_share, opener);
+    }
     const draft = '看到你想了解“' + match.wants.slice(0,130) + '”。我做过相关项目，可以聊聊我的做法。';
     return askPerson(p.id, p.name, match.wants, draft, null, 'offer');
   }
