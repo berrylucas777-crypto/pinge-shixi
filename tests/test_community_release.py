@@ -107,7 +107,7 @@ def test_archived_cards_never_create_members_and_signed_projects_require_actual_
         path='/api/talk/plaza'
         home=guest.get(path).json()
         assert not home['people'] and len(home['archive'])==53
-        assert all(set(card)=={'id','offer','seek'} for card in home['archive'])
+        assert all(set(card)=={'id','offer','seek','name','positions','named_company'} for card in home['archive'])
         assert len({c['id'] for c in home['archive']})==53
         assert not any(c['offer'] for c in home['archive'] if c['id']==15)
         assert len(home['featured']['projects'])==3 and home['featured']['recipient_id'] is None
@@ -193,3 +193,24 @@ def test_archive_correction_and_withdrawal_without_exposing_requester(tmp_path,m
         assert admin.get('/api/admin/archive-cards').json()['cards'][0]['hidden']
         assert admin.patch('/api/admin/archive-cards/1',json={'hidden':False}).is_success
         assert len(client.get('/api/talk/plaza').json()['archive'])==53
+
+
+def test_person_cards_prioritize_sourced_employers_and_find_by_company(tmp_path, monkeypatch):
+    client,_=make_client(tmp_path,monkeypatch)
+    with client:
+        home=client.get('/api/talk/plaza').json()
+        author=home['featured']
+        assert [(p['company'],p['department']) for p in author['positions']]==[
+            ('抖音','社交与互动线'),('Soul','群聊业务组 · AI 业务探索线')]
+        assert [c['id'] for c in home['archive'][:3]]==[22,55,58]
+        seek=next(c for c in home['archive'] if c['id']==15)
+        assert not seek['positions'] and not seek['offer']
+        hit=client.get('/api/talk/plaza',params={'q':'百度'}).json()['archive']
+        assert [c['id'] for c in hit]==[22]
+        assert hit[0]['name']=='阴月有晴'
+        assert hit[0]['positions'][1]['company']=='百度'
+        assert client.get('/api/talk/plaza',params={'q':'抖音'}).json()['featured']['name']=='王新越'
+    from server.plaza import identity
+    assert identity('想去百度做产品经理')==[]
+    assert identity('没有在抖音做过项目')==[]
+    assert identity('我在百度做过产品运营')[0]['company']=='百度'

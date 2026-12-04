@@ -430,3 +430,19 @@ details[open] > summary > .read-chevron, .public-note[open] summary > svg { tran
 .resume-actions,.resume-chips{display:flex;flex-wrap:wrap;gap:6px}.resume-actions{align-items:center;justify-content:space-between}
 .resume-chips .filter-chip[aria-pressed=true]{background:#e2f0f8;color:#185b83;border-color:#abcbdc}
 #resumeState:not(:empty){margin:10px 0 0;color:#70451d;font-size:14px}
+
+/* People lead with employer and role, followed by a concise piece of experience. */
+.person-header {display:flex;align-items:center;gap:7px;min-width:0;margin-bottom:5px}
+.person-avatar {display:grid;place-items:center;flex:none;width:31px;height:31px;border-radius:50%;background:#e6eef5;color:#31536b;font-size:11px;font-weight:650;letter-spacing:-.03em}
+.person-name {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:650;color:#344c60}
+.plaza-card-copy .person-company {font-size:22px;line-height:1.25;-webkit-line-clamp:2;letter-spacing:-.025em;color:#1f3548}
+.person-role {font-size:13px;font-weight:600;color:#3b5265;line-height:1.5}
+.person-previous {font-size:12px;color:#5c7180;line-height:1.6}
+.person-excerpt {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:12px;color:#687b89;line-height:1.6}
+.plaza-card-foot > span:last-child {font-size:12px;color:#286181}
+.person-position {padding:10px 0 15px;border-bottom:1px solid #e3eaf0}
+.person-position h3 {font-size:23px;color:#203c53;margin:0 0 6px}
+.person-position .person-detail-role {font-weight:650;color:#48647a;margin-bottom:8px}
+.person-other-projects {margin-top:20px;color:#526b7b;font-size:13px}
+.person-other-projects summary {cursor:pointer;padding:8px 0}
+@media(max-width:600px){.person-name{font-size:12px}.person-avatar{width:28px;height:28px;font-size:10px}.plaza-card-copy .person-company{font-size:20px}.person-role{font-size:12px}.person-previous,.person-excerpt{font-size:11px}}

@@ -811,7 +811,7 @@ exploreTab.addEventListener('click', () => setResultsView('explore'));
 document.querySelector('#aboutButton').addEventListener('click', () => {
   openSheet('<img class="brand-dialog-mark" alt="" src="assets/pingo-mascot.webp"><h2 id="sheetTitle">拼个实习怎么玩</h2>' +
     '<p class="community-lead">你刚踩过的一个坑，可能正是另一个人开口想问的事。</p>' +
-    '<p>先逛项目，或点“匹配搭子”选做过的事和想了解的事。看到合适的人就问一个具体问题，对方同意后，在“我的搭子”继续聊。</p>' +
+    '<p>先看看大家在哪家公司、哪个业务做过什么。对一个人的经历感兴趣，就私信约聊，商量线上聊或喝杯咖啡。也可以点“匹配搭子”，按经历找人。</p>' +
     '<section class="community-pact" aria-labelledby="pactTitle"><h3 id="pactTitle">我们的社区公约</h3><dl>' +
     '<dt>讲你亲手做过的那一段</dt><dd>说说当时卡在哪里、你试了什么。不确定的地方，直接说“不知道”就好。</dd>' +
     '<dt>带走经验，也留下一点经验</dt><dd>像做开源项目一样，把别人能复用的方法写下来。后来试出了新办法，欢迎回来补一句。</dd>' +
@@ -821,7 +821,7 @@ document.querySelector('#aboutButton').addEventListener('click', () => {
 });
 
 document.querySelector('#privacyButton').addEventListener('click', () => {
-  openSheet('<h2 id="sheetTitle">隐私说明</h2><p>广场的成员话题以化名展示。署名项目由作者另行同意公开。群友经验卡经授权匿名整理，不公开群昵称和联系方式。已登录成员还能看到明确开放给成员的昵称和项目经历。你可以收起公开话题，也可以在“我的档案”调整成员可见范围。岗位自述经审核匿名展示，具体经历仍可能让熟人识别你。</p><p>邀请和聊天仅双方可见，站内聊天不公开邮箱。在岗位里主动报名后，会向浏览者展示你的昵称和该意愿，可随时撤回。聊后记录仅自己可见。主动分享的问题链接可供持有链接的人阅读。</p>');
+  openSheet('<h2 id="sheetTitle">隐私说明</h2><p>注册成员向游客公开的话题仍使用化名。本人署名卡和授权群友卡展示称呼、公司及任职自述，不公开联系方式。已登录成员还能看到明确开放给成员的昵称和项目经历。你可以收起公开话题，也可以在“我的档案”调整成员可见范围。岗位自述经审核匿名展示，具体经历仍可能让熟人识别你。</p><p>邀请和聊天仅双方可见，站内聊天不公开邮箱。在岗位里主动报名后，会向浏览者展示你的昵称和该意愿，可随时撤回。聊后记录仅自己可见。主动分享的问题链接可供持有链接的人阅读。</p>');
 });
 
 avatarButton.addEventListener('click', () => {

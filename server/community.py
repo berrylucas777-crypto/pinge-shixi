@@ -9,16 +9,20 @@ from .db import connect
 from .project_tags import LABEL_GROUP, PATTERNS
 
 AUTHOR = "王新越"
+# Author-provided resume. Company and team names are self-reported.
+POSITIONS = [
+    {"company":"抖音", "department":"社交与互动线", "role":"产品经理",
+     "body":"参与新用户增长、好友推荐和熟人社交互动，做过邀请链路、互动玩法和产品体验优化。"},
+    {"company":"Soul", "department":"群聊业务组 · AI 业务探索线", "role":"AI 产品经理",
+     "body":"围绕群聊 AI 的发言时机、群主开关和群组互动做策略设计，整理 badcase 并建立评测集。"},
+]
 PROJECTS = (
     {"title": "暨了么", "tags": ["AI Agent", "RAG", "内容社区"],
-     "body": "在暨南大学做校园智能助手，把课程资料、课评和校园办事知识接入检索，由总控把问题分给不同的智能体。",
-     "question": "同学问了一句很模糊的话，你怎么判断该由哪个智能体来接？"},
+     "body": "做过校园智能助手，把课程资料、课评和办事知识接入检索。", "question": ""},
     {"title": "Soul 群聊 AI 助手", "tags": ["产品", "模型评测", "策略优化"],
-     "body": "围绕群聊冷场、跨天后接不上话的问题，整理不合适的 AI 回复并建立评测集，设计何时发言、何时保持安静，也给群主保留开关。",
-     "question": "群里没人说话时，你怎么区分需要 AI 接话和大家只是想安静？"},
+     "body": POSITIONS[1]["body"], "question": ""},
     {"title": "妆辩", "tags": ["AI Agent", "电商交易", "原型验证"],
-     "body": "在黑客松做美妆导购原型，把肤质、价位和风格整理成标签，让不同偏好的智能体比较同一件商品。",
-     "question": "几个智能体意见不同时，你怎么让最后的建议对选购真的有用？"},
+     "body": "在黑客松做过美妆导购原型。", "question": ""},
 )
 
 # Frequency of allowlisted tags across 38 initially checked exchange, open-discussion
@@ -28,19 +32,18 @@ TOPICS = (("AI Agent", 8), ("产品经理", 8), ("电商运营", 7), ("市场营
 
 def edition(conn, query, uid):
     terms = query.strip().casefold().split()
-    projects = [p for p in PROJECTS if all(
-        t in " ".join([AUTHOR, p["title"], p["body"], *p["tags"]]).casefold()
-        or any(PATTERNS[label].fullmatch(t) for label in p["tags"] if label in LABEL_GROUP)
-        for t in terms)]
-    if not projects:
+    evidence = " ".join([AUTHOR, *(str(v) for p in POSITIONS for v in p.values()),
+                         *(str(v) for p in PROJECTS for v in p.values())]).casefold()
+    if not all(t in evidence or any(p.fullmatch(t) and p.search(evidence) for p in PATTERNS.values()) for t in terms):
         return None
+    projects = [p for p in PROJECTS if not terms or all(t in str(p).casefold() for t in terms)]
     # Only the configured author's verified account with a currently published topic
     # accepts invitations. Never guess from a display name or expose their address.
     owner = os.getenv("PLAZA_AUTHOR_EMAIL", "").strip().lower()
     row = conn.execute("""SELECT u.id FROM users u JOIN talk_topics t ON t.user_id=u.id
         WHERE u.email=? AND u.is_seed=0 AND u.email NOT LIKE '%@pingo.local' AND trim(t.topic)!=''""",
         (owner,)).fetchone() if owner else None
-    return {"name": AUTHOR, "projects": projects, "recipient_id": row[0] if row and row[0] != uid else None,
+    return {"name": AUTHOR, "positions": POSITIONS, "tags":["产品", "AI Agent", "社交", "增长"], "projects": projects, "recipient_id": row[0] if row and row[0] != uid else None,
             "own": bool(row and row[0] == uid)}
 
 ARCHIVE = json.loads(Path(__file__).with_name("community_archive.json").read_text(encoding="utf-8"))
@@ -50,9 +53,10 @@ def archive(conn, query):
     hidden = {r[0] for r in conn.execute("SELECT card_id FROM hidden_archive_cards")}
     terms = query.strip().casefold().split()
     def relevant(card):
-        text = (card["offer"] + " " + card["seek"]).casefold()
+        text = (card["name"] + " " + card["offer"] + " " + card["seek"] + " " + str(card["positions"])).casefold()
         return all(t in text or any(p.fullmatch(t) and p.search(text) for p in PATTERNS.values()) for t in terms)
-    return [card for card in ARCHIVE if card["id"] not in hidden and relevant(card)]
+    visible = [card for card in ARCHIVE if card["id"] not in hidden and relevant(card)]
+    return sorted(visible, key=lambda c: (not c["named_company"], not any(p["company"] != "公司未公开" and "初创" not in p["company"] for p in c["positions"]), not bool(c["offer"]), c["id"]))
 
 class ArchiveFlag(BaseModel):
     reason: Literal["资料有误", "希望撤下这张卡", "包含隐私"]

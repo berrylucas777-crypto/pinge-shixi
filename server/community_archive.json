@@ -2,266 +2,650 @@
   {
     "id": 1,
     "offer": "Coding Agent 算法研究，做过上下文管理、归因和统一评测",
-    "seek": "大模型或 Agent 的算法项目"
+    "seek": "大模型或 Agent 的算法项目",
+    "name": "momo",
+    "positions": [
+      {
+        "company": "初创公司",
+        "role": "Coding Agent 算法研究",
+        "department": ""
+      }
+    ],
+    "named_company": false
   },
   {
     "id": 2,
     "offer": "运动品牌活动策划",
-    "seek": "活动现场如何统筹"
+    "seek": "活动现场如何统筹",
+    "name": "只有6个苹果",
+    "positions": [
+      {
+        "company": "运动品牌",
+        "role": "活动策划",
+        "department": ""
+      }
+    ],
+    "named_company": false
   },
   {
     "id": 4,
     "offer": "酒旅 B 端商业化广告策略产品",
-    "seek": "AI 产品项目"
+    "seek": "AI 产品项目",
+    "name": "幻影星著名蛋黄",
+    "positions": [
+      {
+        "company": "OTA 酒旅公司",
+        "role": "B 端广告策略产品",
+        "department": ""
+      }
+    ],
+    "named_company": false
   },
   {
     "id": 6,
     "offer": "自研 AI Agent 项目",
-    "seek": "AI 开发与 Agent 工程实践"
+    "seek": "AI 开发与 Agent 工程实践",
+    "name": "晚星",
+    "positions": [],
+    "named_company": false
   },
   {
     "id": 7,
     "offer": "AI 产品项目，整理过需求和面试材料",
-    "seek": "出海营销、跨境电商和社媒运营"
+    "seek": "出海营销、跨境电商和社媒运营",
+    "name": "别蛀牙",
+    "positions": [],
+    "named_company": false
   },
   {
     "id": 8,
     "offer": "会计师事务所与审计实习",
-    "seek": "券商、基金、财务或互联网产品"
+    "seek": "券商、基金、财务或互联网产品",
+    "name": "Brulante",
+    "positions": [
+      {
+        "company": "四大 / 八大会计师事务所",
+        "role": "审计",
+        "department": ""
+      }
+    ],
+    "named_company": false
   },
   {
     "id": 10,
     "offer": "互联网运营实习",
-    "seek": "怎样优化简历、转向策略运营"
+    "seek": "怎样优化简历、转向策略运营",
+    "name": "Izy",
+    "positions": [
+      {
+        "company": "互联网公司",
+        "role": "运营",
+        "department": ""
+      }
+    ],
+    "named_company": false
   },
   {
     "id": 11,
     "offer": "广告客户执行",
-    "seek": "从广告转向互联网或电商运营"
+    "seek": "从广告转向互联网或电商运营",
+    "name": "不叫momo了怕你找不到我",
+    "positions": [
+      {
+        "company": "广告公司",
+        "role": "客户执行",
+        "department": ""
+      }
+    ],
+    "named_company": false
   },
   {
     "id": 12,
     "offer": "品牌宣传的视觉设计",
-    "seek": "互联网团队的视觉设计工作"
+    "seek": "互联网团队的视觉设计工作",
+    "name": "灰身归空",
+    "positions": [
+      {
+        "company": "品牌方",
+        "role": "视觉设计",
+        "department": ""
+      }
+    ],
+    "named_company": false
   },
   {
     "id": 13,
     "offer": "人力资源和运营实习",
-    "seek": "从零开始做 HRBP、运营或产品"
+    "seek": "从零开始做 HRBP、运营或产品",
+    "name": "IVY",
+    "positions": [],
+    "named_company": false
   },
   {
     "id": 15,
     "offer": "",
-    "seek": "制造业研发和工艺实习"
+    "seek": "制造业研发和工艺实习",
+    "name": "岛民",
+    "positions": [],
+    "named_company": false
   },
   {
     "id": 16,
     "offer": "人力资源实习",
-    "seek": "HRBP 日常工作"
+    "seek": "HRBP 日常工作",
+    "name": "艾瑞克",
+    "positions": [
+      {
+        "company": "公司未公开",
+        "role": "HR 实习",
+        "department": ""
+      }
+    ],
+    "named_company": false
   },
   {
     "id": 21,
     "offer": "AI 在安全领域的应用",
-    "seek": "AI 和 Agent 项目"
+    "seek": "AI 和 Agent 项目",
+    "name": "Pro",
+    "positions": [],
+    "named_company": false
   },
   {
     "id": 22,
     "offer": "用户运营、产品运营和游戏运营",
-    "seek": "游戏项目管理、运营与策划"
+    "seek": "游戏项目管理、运营与策划",
+    "name": "阴月有晴",
+    "positions": [
+      {
+        "company": "完美世界",
+        "role": "用户运营",
+        "department": ""
+      },
+      {
+        "company": "百度",
+        "role": "产品运营",
+        "department": ""
+      },
+      {
+        "company": "掌趣",
+        "role": "游戏运营",
+        "department": ""
+      }
+    ],
+    "named_company": true
   },
   {
     "id": 23,
     "offer": "基金、投行及律所的 IPO 和并购实习",
-    "seek": "新媒体岗位"
+    "seek": "新媒体岗位",
+    "name": "Eternal",
+    "positions": [
+      {
+        "company": "金融机构 / 律所",
+        "role": "投行与并购",
+        "department": ""
+      }
+    ],
+    "named_company": false
   },
   {
     "id": 24,
     "offer": "项目管理、人力资源及海外达人运营",
-    "seek": "市场营销、GTM 与企业销售"
+    "seek": "市场营销、GTM 与企业销售",
+    "name": "伟大的ddm",
+    "positions": [
+      {
+        "company": "公司未公开",
+        "role": "项目管理 / HR / 海外达人运营",
+        "department": ""
+      }
+    ],
+    "named_company": false
   },
   {
     "id": 26,
     "offer": "内容运营与医药行业数字营销",
-    "seek": "医疗器械、海外销售和出海业务"
+    "seek": "医疗器械、海外销售和出海业务",
+    "name": "曲奇⑧",
+    "positions": [
+      {
+        "company": "医药企业",
+        "role": "市场营销 / Digital",
+        "department": ""
+      }
+    ],
+    "named_company": false
   },
   {
     "id": 28,
     "offer": "初创团队从零到一做 AI 产品",
-    "seek": "出海增长、营销和开发者关系"
+    "seek": "出海增长、营销和开发者关系",
+    "name": "华尔街草履虫",
+    "positions": [
+      {
+        "company": "AI 初创公司",
+        "role": "产品负责人",
+        "department": ""
+      }
+    ],
+    "named_company": false
   },
   {
     "id": 32,
     "offer": "",
-    "seek": "产品实习里实际做什么"
+    "seek": "产品实习里实际做什么",
+    "name": "不吃鹅肝",
+    "positions": [],
+    "named_company": false
   },
   {
     "id": 35,
     "offer": "数据分析实习",
-    "seek": "不同团队的数据分析岗位"
+    "seek": "不同团队的数据分析岗位",
+    "name": "亦行",
+    "positions": [
+      {
+        "company": "互联网公司",
+        "role": "数据分析",
+        "department": ""
+      }
+    ],
+    "named_company": false
   },
   {
     "id": 36,
     "offer": "快消品牌的电商运营",
-    "seek": "电商平台一侧的工作"
+    "seek": "电商平台一侧的工作",
+    "name": "老熊米线（耐面王版）",
+    "positions": [
+      {
+        "company": "快消品牌方",
+        "role": "电商运营",
+        "department": ""
+      }
+    ],
+    "named_company": false
   },
   {
     "id": 37,
     "offer": "",
-    "seek": "ERP 实施项目"
+    "seek": "ERP 实施项目",
+    "name": "晨瑜",
+    "positions": [],
+    "named_company": false
   },
   {
     "id": 38,
     "offer": "",
-    "seek": "面向企业客户的销售岗位"
+    "seek": "面向企业客户的销售岗位",
+    "name": "叮叮",
+    "positions": [],
+    "named_company": false
   },
   {
     "id": 39,
     "offer": "短期整合营销项目",
-    "seek": "市场营销岗位"
+    "seek": "市场营销岗位",
+    "name": "大户咪咪咪咪",
+    "positions": [
+      {
+        "company": "公司未公开",
+        "role": "整合营销",
+        "department": ""
+      }
+    ],
+    "named_company": false
   },
   {
     "id": 40,
     "offer": "",
-    "seek": "GTM 项目经验"
+    "seek": "GTM 项目经验",
+    "name": "Karina果子",
+    "positions": [],
+    "named_company": false
   },
   {
     "id": 41,
     "offer": "海外达人运营全流程",
-    "seek": "海外电商与整合营销"
+    "seek": "海外电商与整合营销",
+    "name": "岁月静好",
+    "positions": [
+      {
+        "company": "公司未公开",
+        "role": "海外 KOL 运营",
+        "department": ""
+      }
+    ],
+    "named_company": false
   },
   {
     "id": 42,
     "offer": "车企数据分析、Web3 运营和 AI 运营",
-    "seek": "AI Agent 项目"
+    "seek": "AI Agent 项目",
+    "name": "那不是悬崖",
+    "positions": [
+      {
+        "company": "车企 / Web3 / AI 团队",
+        "role": "数据分析 / 运营",
+        "department": ""
+      }
+    ],
+    "named_company": false
   },
   {
     "id": 43,
     "offer": "",
-    "seek": "AI Agent 项目经历"
+    "seek": "AI Agent 项目经历",
+    "name": "bbbb",
+    "positions": [],
+    "named_company": false
   },
   {
     "id": 44,
     "offer": "市场营销的前后端工作",
-    "seek": "电商、商业化与整合营销"
+    "seek": "电商、商业化与整合营销",
+    "name": "椰椰（学习版）",
+    "positions": [
+      {
+        "company": "公司未公开",
+        "role": "市场营销",
+        "department": ""
+      }
+    ],
+    "named_company": false
   },
   {
     "id": 45,
     "offer": "",
-    "seek": "企业云服务和 AI 售前"
+    "seek": "企业云服务和 AI 售前",
+    "name": "是小川呀",
+    "positions": [],
+    "named_company": false
   },
   {
     "id": 46,
     "offer": "企业车辆管理 AI 项目，做过需求文档、工具调用和业务数据查询",
-    "seek": ""
+    "seek": "",
+    "name": "SAX",
+    "positions": [],
+    "named_company": false
   },
   {
     "id": 47,
     "offer": "",
-    "seek": "Agent 实习里做过的项目"
+    "seek": "Agent 实习里做过的项目",
+    "name": "赵明月cherry",
+    "positions": [],
+    "named_company": false
   },
   {
     "id": 50,
     "offer": "电商运营实习与项目复盘",
-    "seek": "电商及商业化项目"
+    "seek": "电商及商业化项目",
+    "name": "在在在吃",
+    "positions": [
+      {
+        "company": "互联网公司",
+        "role": "电商运营",
+        "department": ""
+      }
+    ],
+    "named_company": false
   },
   {
     "id": 51,
     "offer": "制造业面向企业客户的 AI 产品",
-    "seek": "不同团队的 B 端 AI 产品"
+    "seek": "不同团队的 B 端 AI 产品",
+    "name": "Gardenia_rc",
+    "positions": [
+      {
+        "company": "制造业企业",
+        "role": "B 端 AI 产品",
+        "department": ""
+      }
+    ],
+    "named_company": false
   },
   {
     "id": 52,
     "offer": "",
-    "seek": "AI 方向的实习"
+    "seek": "AI 方向的实习",
+    "name": "香菜大王哇咔咔",
+    "positions": [],
+    "named_company": false
   },
   {
     "id": 53,
     "offer": "AI 和互联网产品的用户运营",
-    "seek": "律所法务和企业法务"
+    "seek": "律所法务和企业法务",
+    "name": "mmo",
+    "positions": [
+      {
+        "company": "AI / 互联网公司",
+        "role": "用户运营",
+        "department": ""
+      }
+    ],
+    "named_company": false
   },
   {
     "id": 54,
     "offer": "数字化转型咨询与电商达人运营",
-    "seek": "商业分析、数据分析和 Agent 岗位"
+    "seek": "商业分析、数据分析和 Agent 岗位",
+    "name": "柠檬鸡翅",
+    "positions": [
+      {
+        "company": "咨询公司",
+        "role": "数字化转型 / KOL 运营",
+        "department": ""
+      }
+    ],
+    "named_company": false
   },
   {
     "id": 55,
     "offer": "ERP 实施、广告投放及品牌电商运营",
-    "seek": "运营和产品岗位"
+    "seek": "运营和产品岗位",
+    "name": "落槑",
+    "positions": [
+      {
+        "company": "用友",
+        "role": "ERP 实施",
+        "department": ""
+      },
+      {
+        "company": "作业帮",
+        "role": "广告投放",
+        "department": ""
+      }
+    ],
+    "named_company": true
   },
   {
     "id": 56,
     "offer": "美妆品牌营销、广告与游戏外设推广",
-    "seek": "广告、产品运营和商业化实习"
+    "seek": "广告、产品运营和商业化实习",
+    "name": "伯恩山大王",
+    "positions": [
+      {
+        "company": "快消美妆 / 4A 广告",
+        "role": "市场营销 / KOL 运营",
+        "department": ""
+      }
+    ],
+    "named_company": false
   },
   {
     "id": 57,
     "offer": "内容运营、新媒体运营和审计",
-    "seek": "产品运营与商业化"
+    "seek": "产品运营与商业化",
+    "name": "七七打怪中",
+    "positions": [
+      {
+        "company": "互联网公司 / 八大会计师事务所",
+        "role": "内容运营 / 审计",
+        "department": ""
+      }
+    ],
+    "named_company": false
   },
   {
     "id": 58,
     "offer": "跨境电商选品和平台运营",
-    "seek": "外企产品及其他方向"
+    "seek": "外企产品及其他方向",
+    "name": "七天半",
+    "positions": [
+      {
+        "company": "美客多",
+        "role": "跨境电商选品与运营",
+        "department": ""
+      }
+    ],
+    "named_company": true
   },
   {
     "id": 59,
     "offer": "B 端 AI 产品",
-    "seek": "互联网产品经理与产品运营"
+    "seek": "互联网产品经理与产品运营",
+    "name": "脑子用在小猫上",
+    "positions": [
+      {
+        "company": "互联网公司",
+        "role": "B 端 AI 产品",
+        "department": ""
+      }
+    ],
+    "named_company": false
   },
   {
     "id": 60,
     "offer": "",
-    "seek": "嵌入式软件实习"
+    "seek": "嵌入式软件实习",
+    "name": "RUI",
+    "positions": [],
+    "named_company": false
   },
   {
     "id": 64,
     "offer": "商业化搜索、广告和推荐项目",
-    "seek": "AI 增长和 Agent"
+    "seek": "AI 增长和 Agent",
+    "name": "张九龄",
+    "positions": [
+      {
+        "company": "互联网公司",
+        "role": "商业化搜广推",
+        "department": ""
+      }
+    ],
+    "named_company": false
   },
   {
     "id": 66,
     "offer": "国内电商与跨境电商",
-    "seek": "商业化实习的实际工作"
+    "seek": "商业化实习的实际工作",
+    "name": "hxxxx",
+    "positions": [
+      {
+        "company": "电商团队",
+        "role": "国内 / 跨境运营",
+        "department": ""
+      }
+    ],
+    "named_company": false
   },
   {
     "id": 68,
     "offer": "",
-    "seek": "B 端销售经历"
+    "seek": "B 端销售经历",
+    "name": "momo（ToB销售方向）",
+    "positions": [],
+    "named_company": false
   },
   {
     "id": 69,
     "offer": "AI 企业面向 B 端的销售实习",
-    "seek": "企业销售同行经验"
+    "seek": "企业销售同行经验",
+    "name": "汉堡大王",
+    "positions": [
+      {
+        "company": "AI 公司",
+        "role": "B 端销售",
+        "department": ""
+      }
+    ],
+    "named_company": false
   },
   {
     "id": 70,
     "offer": "Agent 项目及项目文档整理",
-    "seek": "其他 Agent 实习项目"
+    "seek": "其他 Agent 实习项目",
+    "name": "momo（Agent项目方向）",
+    "positions": [
+      {
+        "company": "BAT 某厂（未具名）",
+        "role": "Agent 项目",
+        "department": ""
+      }
+    ],
+    "named_company": false
   },
   {
     "id": 71,
     "offer": "跨境电商品类运营",
-    "seek": "不同团队的跨境电商实践"
+    "seek": "不同团队的跨境电商实践",
+    "name": "可乐兑雪碧",
+    "positions": [
+      {
+        "company": "互联网公司",
+        "role": "跨境电商品类运营",
+        "department": ""
+      }
+    ],
+    "named_company": false
   },
   {
     "id": 73,
     "offer": "大型企业实习",
-    "seek": "Agent 实习项目"
+    "seek": "Agent 实习项目",
+    "name": "心情好极了",
+    "positions": [
+      {
+        "company": "公司未公开",
+        "role": "两段大厂实习",
+        "department": ""
+      }
+    ],
+    "named_company": false
   },
   {
     "id": 74,
     "offer": "",
-    "seek": "薪酬绩效和人力共享服务实习"
+    "seek": "薪酬绩效和人力共享服务实习",
+    "name": "momo（HR方向）",
+    "positions": [],
+    "named_company": false
   },
   {
     "id": 76,
     "offer": "",
-    "seek": "AI 产品和 Agent 产品"
+    "seek": "AI 产品和 Agent 产品",
+    "name": "Ryan",
+    "positions": [],
+    "named_company": false
   },
   {
     "id": 77,
     "offer": "电商策略运营、快消大客户业务和广告",
-    "seek": "电商和出海经历"
+    "seek": "电商和出海经历",
+    "name": "Nebula",
+    "positions": [
+      {
+        "company": "电商 / 快消 / 4A 广告",
+        "role": "策略运营 / KA",
+        "department": ""
+      }
+    ],
+    "named_company": false
   }
 ]

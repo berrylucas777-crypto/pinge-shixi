@@ -95,19 +95,38 @@
     return '<span class="plaza-byline">' + icon('circle-user-round') + '<span>' + esc(p.name) + '</span></span>';
   }
   let featured = null, archiveRows = [], archiveShown = 0, liveOnly = false;
+  function identityCard(name, positions, fallback) {
+    const first = positions?.[0], company = first?.company || '经历待补充';
+    const initials = Array.from(name || '搭子').slice(0,2).join('');
+    return '<span class="person-header"><span class="person-avatar" aria-hidden="true">' + esc(initials) +
+      '</span><span class="person-name">' + esc(name) + '</span></span>' +
+      '<strong class="person-company">' + esc(company) + '</strong>' +
+      '<span class="person-role">' + esc(first ? [first.department, first.role].filter(Boolean).join(' · ') || '项目经历' : fallback || '尚未公开公司与岗位') + '</span>' +
+      (positions?.length > 1 ? '<span class="person-previous">也做过 ' + esc(positions.slice(1).map(p => p.company + (p.role ? ' ' + p.role : '')).join('、')) + '</span>' : '');
+  }
+  function positionDetails(positions) {
+    return (positions || []).map(p => '<section class="person-position"><h3>' + esc(p.company) + '</h3><p class="person-detail-role">' +
+      esc([p.department,p.role].filter(Boolean).join(' · ')) + '</p>' + (p.body ? '<p>' + esc(p.body) + '</p>' : '') + '</section>').join('');
+  }
+  function rankCards() {
+    const cards = [...grid.children];
+    cards.sort((a,b) => Number(b.dataset.personRank || 0) - Number(a.dataset.personRank || 0));
+    cards.forEach(c => grid.append(c));
+  }
   function appendArchive(n, focus = false) {
     const start = archiveShown, batch = archiveRows.slice(start, start + n);
     for (const p of batch) {
       const card = document.createElement('button');
       card.type = 'button'; card.className = 'plaza-card plaza-archive'; card.dataset.archive = p.id;
+      card.dataset.personRank = p.named_company ? 3 : p.positions?.some(position => position.company !== "公司未公开" && !position.company.includes("初创")) ? 2 : p.offer ? 1 : 0;
       card.setAttribute('aria-haspopup','dialog');
-      card.innerHTML = '<span class="plaza-card-copy"><span class="plaza-type">' + (p.offer ? '群友做过' : '群友想请教') +
-        '</span><strong>' + esc(p.offer || p.seek) + '</strong>' + (p.offer && p.seek ? '<small>想了解 · ' + esc(p.seek) + '</small>' : '') +
-        '</span><span class="plaza-card-foot"><span class="plaza-byline">群友授权分享</span>' + icon('chevron-right') + '</span>';
+      card.innerHTML = '<span class="plaza-card-copy">' + identityCard(p.name, p.positions, p.offer ? '项目经历待补充' : '正在探索职业方向') +
+        (p.offer ? '<span class="person-excerpt">' + esc(p.offer) + '</span>' : '') +
+        '</span><span class="plaza-card-foot"><span class="plaza-byline">社群成员</span><span>查看经历</span></span>';
       card.onclick = () => {
-        openSheet('<div class="plaza-detail"><span class="match-kicker">社群交流记录 · 经同意整理</span><h2 id="sheetTitle">' +
-          esc(p.offer || p.seek) + '</h2>' + (p.offer ? '<h3>做过的事</h3><p>' + esc(p.offer) + '</p>' : '') +
-          (p.seek ? '<h3>当时想请教</h3><p>' + esc(p.seek) + '</p>' : '') +
+        openSheet('<div class="plaza-detail"><span class="match-kicker">社群成员 · 经历自述</span><h2 id="sheetTitle">' +
+          esc(p.name) + '</h2>' + positionDetails(p.positions) + (p.offer ? '<h3>做过的事</h3><p>' + esc(p.offer) + '</p>' : '') +
+          (p.seek ? '<h3>当时想交流的方向</h3><p>' + esc(p.seek) + '</p>' : '') +
           '<p class="sheet-note">这是一份历史分享，未绑定站内聊天账号。</p><button id="archiveFind" class="match-start">找现在愿意聊的人</button><button type="button" class="talk-link" id="archiveFlag">纠错或申请撤下</button></div>');
         $('#archiveFlag').onclick = () => {
           openSheet('<h2 id="sheetTitle">复核这张群友卡</h2><p>' + esc(p.offer || p.seek) + '</p><form id="archiveFlagForm">' +
@@ -136,26 +155,27 @@
       if (focus && archiveShown === start) card.focus({preventScroll:true});
       archiveShown++;
     }
-    icons(); $('#archivePager').hidden = archiveShown >= archiveRows.length;
+    rankCards(); icons(); $('#archivePager').hidden = archiveShown >= archiveRows.length;
   }
   $('#archiveMore').onclick = () => appendArchive(8,true);
   function appendFeature(item) {
     if (!item) return;
     const card = document.createElement('button');
-    card.type = 'button'; card.className = 'plaza-card plaza-project'; card.setAttribute('aria-haspopup','dialog');
-    card.innerHTML = '<span class="plaza-card-copy"><span class="plaza-type">本人投稿 · 项目手记</span><strong>' +
-      esc(item.projects.map(p => p.title).join('、')) + '</strong>' + chips(item.projects[0].tags.slice(0,2)) +
-      '</span><span class="plaza-card-foot">' + byline(item) + icon('chevron-right') + '</span>';
+    card.type = 'button'; card.className = 'plaza-card plaza-project'; card.dataset.personRank = 4; card.setAttribute('aria-haspopup','dialog');
+    card.innerHTML = '<span class="plaza-card-copy">' + identityCard(item.name,item.positions) +
+      '<span class="person-excerpt">好友推荐、社交增长与群聊 AI</span>' + chips(item.tags.slice(0,3)) +
+      '</span><span class="plaza-card-foot"><span class="plaza-byline">本人分享</span><span>认识一下</span></span>';
     card.onclick = () => {
-      openSheet('<div class="plaza-detail"><span class="match-kicker">本人授权公开的项目手记</span><h2 id="sheetTitle">' +
-        esc(item.name) + '做过的项目</h2>' + item.projects.map(p => '<section class="project-note"><h3>' + esc(p.title) +
-        '</h3><p>' + esc(p.body) + '</p><p class="project-question">可以这样问他<br>' + esc(p.question) + '</p></section>').join('') +
-        (item.recipient_id ? '<button class="match-start" id="featuredAsk">向作者请教</button>' :
-        '<p class="sheet-note">' + (item.own ? '这是你开放给大家阅读的项目手记。' : '这张手记开放阅读，作者暂未开放站内邀约。') + '</p><button type="button" id="featuredSimilar" class="match-start">找做过类似项目的人</button>') + '</div>');
+      openSheet('<div class="plaza-detail"><span class="match-kicker">本人分享 · 任职经历自述</span><h2 id="sheetTitle">' +
+        esc(item.name) + '</h2>' + positionDetails(item.positions) + chips(item.tags) +
+        '<details class="person-other-projects"><summary>其他项目经历</summary>' + item.projects.filter(p => p.title !== 'Soul 群聊 AI 助手').map(p =>
+          '<section class="project-note"><h3>' + esc(p.title) + '</h3><p>' + esc(p.body) + '</p></section>').join('') + '</details>' +
+        (item.recipient_id ? '<button class="match-start" id="featuredAsk">私信约聊</button><p class="sheet-note">先打个招呼，再一起商量线上聊或喝咖啡。</p>' :
+        '<p class="sheet-note">' + (item.own ? '这是你开放给大家阅读的个人经历。' : 'TA 还未开放站内邀约。') + '</p><button type="button" id="featuredSimilar" class="match-start">找同方向的搭子</button>') + '</div>');
       const similar = $('#featuredSimilar');
-      if (similar) similar.onclick = () => { closeSheet(); searchFor(item.projects[0].tags[0], true); input.focus(); };
+      if (similar) similar.onclick = () => { closeSheet(); searchFor('产品', true); input.focus(); };
       const ask = $('#featuredAsk');
-      if (ask) ask.onclick = () => askPerson(item.recipient_id, item.name, item.projects[0].title, item.projects[0].question);
+      if (ask) ask.onclick = () => askPerson(item.recipient_id, item.name, '抖音社交产品与 Soul 群聊 AI 经历', '你好，看到你在抖音和 Soul 做过社交产品，我对这段经历很感兴趣。方便找个时间线上聊聊或约杯咖啡吗？', null, 'consult', null, true);
     };
     grid.append(card); icons();
     if (resize) { grid.classList.add('is-flowing'); sizeCards([card]); resize.observe(card); }
@@ -173,15 +193,17 @@
   function appendPeople(people) {
     const count = grid.childElementCount;
     grid.insertAdjacentHTML('beforeend', people.map(p => {
-      const onlyTags = !p.topic && !p.experience;
-      return '<button type="button" class="plaza-card" data-person="' + Number(p.id) + '" aria-haspopup="dialog">' +
-        '<span class="plaza-card-copy"><span class="plaza-type">' + (onlyTags ? '做过的方向' : p.topic ? '我愿意聊' : '我做过') + '</span>' +
-        '<strong>' + esc(headline(p)) + '</strong>' + (onlyTags ? '' : chips(p.tags.slice(0,2))) + '</span>' +
-        '<span class="plaza-card-foot">' + byline(p) + icon('chevron-right') + '</span></button>';
+      const relevant = p.experience || p.topic;
+      return '<button type="button" class="plaza-card" data-person="' + Number(p.id) + '" data-person-rank="' +
+        (p.positions?.length ? 3 : 1) + '" aria-haspopup="dialog">' +
+        '<span class="plaza-card-copy">' + identityCard(p.name,p.positions, p.tags.slice(0,2).join(' / ') || '经验交流') +
+        (relevant ? '<span class="person-excerpt">' + esc(relevant) + '</span>' : '') + chips(p.tags.slice(0,2)) + '</span>' +
+        '<span class="plaza-card-foot"><span class="plaza-byline">开放交流</span><span>认识一下</span></span></button>';
     }).join(''));
-    icons();
+    rankCards(); icons();
     if (resize && people.length) {
-      const added = [...grid.children].slice(count);
+      const added = [...grid.querySelectorAll('[data-person]')].filter(card => !card.dataset.measured);
+      added.forEach(card => {card.dataset.measured = 'true';});
       grid.classList.add('is-flowing');
       sizeCards(added);
       added.forEach(card => resize.observe(card));
@@ -190,15 +212,15 @@
   function showPerson(p) {
     const scope = p.scope === 'public' ? '本人公开的话题' : '本人向站内成员开放';
     openSheet('<div class="plaza-detail"><span class="match-kicker">' + icon('message-circle') + scope + '</span>' +
-      '<h2 id="sheetTitle">' + esc(p.name) + '的经验卡</h2>' +
+      '<h2 id="sheetTitle">' + esc(p.name) + '</h2>' + positionDetails(p.positions) +
       (p.topic ? '<h3>我愿意聊</h3><p>' + esc(p.topic) + '</p>' : '') +
       (p.experience && p.experience !== p.topic ? '<h3>我做过的项目</h3><p>' + esc(p.experience) + '</p>' : '') +
       (p.tags.length ? '<h3>相关标签</h3>' + chips(p.tags) : '') +
-      '<button type="button" id="plazaAsk" class="match-start">' + esc(contactLabel(p.id,'向 TA 请教')) + icon('message-circle') + '</button>' +
+      '<button type="button" id="plazaAsk" class="match-start">' + esc(contactLabel(p.id,'私信约聊')) + icon('message-circle') + '</button>' +
       '<button type="button" id="plazaReport" class="talk-link">举报这张卡</button></div>');
     icons();
     $('#plazaAsk').onclick = event => run(event.currentTarget, () =>
-      askPerson(p.id, p.name, headline(p), plazaQuestion(p), job));
+      askPerson(p.id, p.name, headline(p), currentQuestion() || '你好，看到你' + (p.positions?.length ? '在' + p.positions[0].company + '的经历' : '分享的经历') + '，我很感兴趣。方便找个时间线上聊聊或约杯咖啡吗？', job, 'consult', null, true));
     $('#plazaReport').onclick = () => withAccount('验证邮箱后可以举报这张经验卡。', () => openReport(p.id, p.name), () => showPerson(p));
   }
 
@@ -305,9 +327,9 @@
   async function home() {
     generation++; before = null; autoPage = true; loadingPage = false; readingCache = new Map();
     resize?.disconnect(); featured = null; archiveRows = []; archiveShown = 0; $('#archivePager').hidden = true; discussionTopics([]); visiblePeople = []; grid.replaceChildren(); $('#plazaPager').hidden = true;
-    $('#matchPrompt').textContent = me?.user?.profile_complete ? matchIntentSummary(me.user) : '找一个做过这件事的人，聊聊项目里真实的一天。';
+    $('#matchPrompt').textContent = me?.user?.profile_complete ? matchIntentSummary(me.user) : '看看 TA 在哪实习、做过什么，感兴趣就约聊。';
     $('#questionJob').innerHTML = jobLink(job);
-    $('#topicTitle').textContent = q ? '能聊这个问题的人' : '大家愿意聊的经验';
+    $('#topicTitle').textContent = q ? '找到这些搭子' : '认识做过这些业务的人';
     if (sharedKey) renderShared(sharedKey); else $('#sharedQuestion').replaceChildren();
     drawQuestionTools();
     readingBoxes.forEach(box => { delete box.dataset.loaded; loadReading(box); });
@@ -337,7 +359,7 @@
     const draft = '看到你想了解“' + match.wants.slice(0,130) + '”。我做过相关项目，可以聊聊我的做法。';
     return askPerson(p.id, p.name, match.wants, draft, null, 'offer');
   }
-  async function askPerson(id, name, topic, draft, sourceJob = null, purpose = 'consult', back = null) {
+  async function askPerson(id, name, topic, draft, sourceJob = null, purpose = 'consult', back = null, coffee = false) {
     if (me?.user) {
       try { await loadMine(); } catch (error) { showToast(error.message); return; }
       const e = connection(id);
@@ -348,11 +370,11 @@
       }
     }
     const value = draft ?? (me?.user?.looking_for || '');
-    openSheet('<h2 id="sheetTitle">' + (purpose === 'prepare' ? '约' + esc(name) + '一起准备' : purpose === 'offer' ? '向' + esc(name) + '分享经验' : '向' + esc(name) + '请教') + '</h2>' +
+    openSheet('<h2 id="sheetTitle">' + (purpose === 'prepare' ? '约' + esc(name) + '一起准备' : purpose === 'offer' ? '向' + esc(name) + '分享经验' : coffee ? '和' + esc(name) + '约聊' : '向' + esc(name) + '请教') + '</h2>' +
       (topic ? '<p class="talk-context">交流依据 · ' + esc(topic) + '</p>' : '') +
       (sourceJob ? '<p>' + esc(jobText(sourceJob)) + '</p>' : '') +
-      '<form id="composeInvite"><label for="inviteQuestion">' + (purpose === 'prepare' ? '你想一起准备什么？' : purpose === 'offer' ? '你愿意聊哪段经验？' : '你最想问什么？') + '</label><textarea id="inviteQuestion" rows="2" minlength="2" maxlength="600" required placeholder="想问问你，当时是怎么做的？">' + esc(value) +
-      '</textarea><p class="sheet-note">对方可以同意站内聊天、仅回复一次或婉拒。邮箱不会公开。</p><p id="talkFormError" role="alert"></p><button class="primary-button">' + (purpose === 'prepare' ? '发送一起准备邀请' : purpose === 'offer' ? '发送分享邀请' : '发送请教邀请') + ' ' + icon('arrow-right') + '</button></form>' +
+      '<form id="composeInvite"><label for="inviteQuestion">' + (purpose === 'prepare' ? '你想一起准备什么？' : purpose === 'offer' ? '你愿意聊哪段经验？' : coffee ? '先打个招呼' : '你最想问什么？') + '</label><textarea id="inviteQuestion" rows="2" minlength="2" maxlength="600" required placeholder="想问问你，当时是怎么做的？">' + esc(value) +
+      '</textarea><p class="sheet-note">对方可以同意站内聊天、仅回复一次或婉拒。邮箱不会公开。</p><p id="talkFormError" role="alert"></p><button class="primary-button">' + (purpose === 'prepare' ? '发送一起准备邀请' : purpose === 'offer' ? '发送分享邀请' : coffee ? '发送约聊邀请' : '发送请教邀请') + ' ' + icon('arrow-right') + '</button></form>' +
       (back ? '<button type="button" id="backToJob" class="talk-link">返回岗位里的搭子</button>' : ''));
     if (back) $('#backToJob').onclick = () => { closeSheet(); back(); };
     icons();
@@ -360,7 +382,7 @@
       event.preventDefault();
       const question = $('#inviteQuestion').value.trim();
       const payload = {recipient_id:id, question, job_id:sourceJob?.id || null, purpose, allow_email:false};
-      const reopen = () => askPerson(id, name, topic, question, sourceJob, purpose, back);
+      const reopen = () => askPerson(id, name, topic, question, sourceJob, purpose, back, coffee);
       const send = async () => {
         try {
           await request('invites', 'POST', payload);
@@ -383,8 +405,8 @@
     const wasGuest = !me?.user;
     const profileDraft = me?.user?.experience || (me?.user?.tags?.length ? '可以聊' + me.user.tags.join('、') : '');
     const initial = draft ?? (ownTopic || profileDraft.slice(0,120));
-    openSheet('<h2 id="sheetTitle">我愿意分享</h2><form id="topicEditor"><label for="offerText">你做过什么，可以聊什么？</label>' +
-      '<textarea rows="2" id="offerText" minlength="2" maxlength="120" required placeholder="做过三轮用户访谈，可以聊从访谈到需求排期。">' + esc(initial) +
+    openSheet('<h2 id="sheetTitle">我愿意分享</h2><form id="topicEditor"><label for="offerText">你在哪家公司、哪个业务做过什么？</label>' +
+      '<textarea rows="2" id="offerText" minlength="2" maxlength="120" required placeholder="例如，在百度做过产品运营，参与用户反馈整理和需求排期。">' + esc(initial) +
       '</textarea><p class="sheet-note">' + (replacing ? '这个账号已有公开话题，保存后会替换原话题。' : '游客只会看到这句话、相关标签和化名。你可以随时收起公开话题，成员可见的资料沿用原设置。') +
       '</p><p id="talkFormError" role="alert"></p><button class="primary-button">' +
       (ownTopic ? '保存公开话题' : '公开话题并接收提问') + '</button></form>' +

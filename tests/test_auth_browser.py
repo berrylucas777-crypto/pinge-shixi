@@ -755,7 +755,8 @@ def test_plaza_browses_two_columns_opens_person_and_delays_login_until_send(brow
     expect(page.locator("#profileView")).not_to_be_visible()
     expect(page.locator("#guidesSection")).not_to_have_attribute("open","")
     expect(page.locator("#jobSpotlight")).not_to_have_attribute("open","")
-    boxes = [cards.nth(i).bounding_box() for i in range(4)]
+    layout_cards = page.locator(".plaza-card")
+    boxes = [layout_cards.nth(i).bounding_box() for i in range(4)]
     assert boxes[0]["y"] == boxes[1]["y"] and boxes[0]["x"] < boxes[1]["x"]
     assert len({r["x"] for r in boxes}) == 2 and max(r["x"]+r["width"] for r in boxes) <= width
     assert min(r["y"] for r in boxes[2:]) >= min(r["y"]+r["height"] for r in boxes[:2])
@@ -978,7 +979,9 @@ def test_read_author_archive_search_covenant_and_job_interview(browser_app):
     expect(page.locator('#sheetContent')).to_contain_text('我们的社区公约')
     page.locator('#closeBrandInfo').click()
     page.locator('.plaza-project').click()
-    expect(page.locator('#sheetContent')).to_contain_text('Soul 群聊 AI 助手')
+    expect(page.locator('#sheetContent')).to_contain_text('抖音')
+    expect(page.locator('#sheetContent')).to_contain_text('社交与互动线')
+    page.locator('.person-other-projects summary').click()
     expect(page.locator('#sheetContent')).to_contain_text('妆辩')
     page.keyboard.press('Escape')
     expect(page.locator('[data-archive]')).to_have_count(4)
