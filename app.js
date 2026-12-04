@@ -127,6 +127,7 @@ function setAuth(nextToken) {
 }
 
 function hideAllViews() {
+  document.querySelector('.site-shell').classList.remove('survey-active');
   window.PingoJobs?.hide();
   communityGuest.classList.add('is-hidden');
   document.querySelector('#talksView').classList.add('is-hidden');
@@ -205,12 +206,14 @@ document.querySelector('#browseWithoutLogin').addEventListener('click', () => cl
 
 function showProfile() {
   hideAllViews();
+  document.querySelector('.site-shell').classList.add('survey-active');
   profileView.classList.remove('is-hidden');
   fillProfileForm();
 }
 
 function showArchive() {
   hideAllViews();
+  document.querySelector('.site-shell').classList.add('survey-active');
   archiveView.classList.remove('is-hidden');
   avatarButton.classList.remove('is-hidden');
   avatarButton.textContent = (me?.user?.name || me?.user?.email || 'U').charAt(0).toUpperCase();
@@ -250,7 +253,8 @@ function fillProfileForm() {
   document.querySelector('#askReview').value = user.looking_for || question;
   document.querySelector('#introStep').classList.toggle('is-hidden', hasNotes);
   document.querySelector('#intentReview').classList.toggle('is-hidden', !hasNotes);
-  document.querySelector('#profileNotes').open = Boolean(question);
+  document.querySelector('#profileNotes').open = Boolean(user.experience || user.intro);
+  document.querySelector('#profileQuestionNotes').open = Boolean(user.looking_for || question);
   profileError.textContent = '';
   document.querySelector('#allowPoolAsk').checked = user.ask_scope === 'pool';
   document.querySelector('#profileContentConsent').checked = false;
@@ -269,7 +273,8 @@ function fillArchiveForm() {
   archiveForm.archiveLooking.value = user.looking_for || user.wants || '';
   archiveForm.archiveSameCity.checked = user.prefer_same_city !== false;
   archiveTags.set(user);
-  document.querySelector('#archiveNotes').open = Boolean(user.experience || user.looking_for);
+  document.querySelector('#archiveNotes').open = Boolean(user.experience);
+  document.querySelector('#archiveQuestionNotes').open = Boolean(user.looking_for);
 }
 
 function hintHtml(person) {
@@ -669,24 +674,33 @@ otpInput.addEventListener('input', () => {
   otpInput.removeAttribute('aria-invalid');
 });
 
-async function parseProfileIntro() {
-  const text = profileForm.profileIntro.value.trim();
-  const {profile} = await api('/api/talk/preview-intro', {method:'POST',body:JSON.stringify({text})});
-  document.querySelector('#offerReview').value = profile.experience;
-  document.querySelector('#askReview').value = profile.looking_for;
+function reviewProfileText(experience, lookingFor) {
+  document.querySelector('#offerReview').value = experience;
+  const question = document.querySelector('#askReview');
+  if (!question.value.trim()) question.value = lookingFor;
+  if (question.value.trim()) document.querySelector('#profileQuestionNotes').open = true;
   document.querySelector('#introStep').classList.add('is-hidden');
   document.querySelector('#intentReview').classList.remove('is-hidden');
 }
 
+async function parseProfileIntro() {
+  const text = profileForm.profileIntro.value.trim();
+  const {profile} = await api('/api/talk/preview-intro', {method:'POST', body:JSON.stringify({text})});
+  reviewProfileText(profile.experience, profile.looking_for);
+}
+
 document.querySelector('#parseProfileIntro').onclick = async event => {
   const button = event.currentTarget;
+  const next = document.querySelector('#profileSubmit');
+  if (next.disabled) return;
   button.disabled = true;
+  next.disabled = true;
   try {
     await parseProfileIntro();
     profileError.textContent = '';
     document.querySelector('#offerReview').focus();
   } catch (error) { profileError.textContent = error.message; }
-  finally { button.disabled = false; }
+  finally { button.disabled = false; next.disabled = false; }
 };
 document.querySelectorAll('[data-resume-keywords]').forEach(button => {
   button.onclick = () => showToast('尚在开发中');
@@ -701,7 +715,14 @@ profileForm.addEventListener('submit', async event => {
   submit.disabled = true;
   try {
     const intro = profileForm.profileIntro.value.trim();
-    if (intro && document.querySelector('#intentReview').classList.contains('is-hidden')) await parseProfileIntro();
+    if (onboardingTags.step === 'offer') {
+      if (intro && document.querySelector('#intentReview').classList.contains('is-hidden')) {
+        try { await parseProfileIntro(); }
+        catch { reviewProfileText(intro, ''); }
+      }
+      onboardingTags.go('seek');
+      return;
+    }
     const draft = {
       ...onboardingTags.value(), intro,
       experience:document.querySelector('#offerReview').value.trim(),
@@ -720,10 +741,10 @@ profileForm.addEventListener('submit', async event => {
     }
     const guestDraft = !me?.user;
     const notesOpen = document.querySelector('#profileNotes').open;
-    const {groupIndex, expanded} = onboardingTags;
+    const questionOpen = document.querySelector('#profileQuestionNotes').open;
+    const positions = onboardingTags.scrollPositions();
     const restore = () => {
       showProfile();
-      onboardingTags.set(draft, groupIndex, expanded);
       profileForm.profileIntro.value = intro;
       document.querySelector('#offerReview').value = draft.experience;
       document.querySelector('#askReview').value = draft.looking_for;
@@ -731,8 +752,10 @@ profileForm.addEventListener('submit', async event => {
       document.querySelector('#introStep').classList.toggle('is-hidden', hasNotes);
       document.querySelector('#intentReview').classList.toggle('is-hidden', !hasNotes);
       document.querySelector('#profileNotes').open = notesOpen;
+      document.querySelector('#profileQuestionNotes').open = questionOpen;
       document.querySelector('#allowPoolAsk').checked = draft.ask_scope === 'pool';
       document.querySelector('#profileContentConsent').checked = draft.content_confirmed;
+      onboardingTags.set(draft, 'seek', positions);
     };
     await window.PingoTalk.withAccount('验证邮箱后保存你的选择，并按项目经历匹配搭子。', async () => {
       if (guestDraft && me.user.profile_complete) {
@@ -749,6 +772,13 @@ profileForm.addEventListener('submit', async event => {
 archiveForm.addEventListener('submit', async (event) => {
   event.preventDefault();
   archiveError.textContent = '';
+  const submit = document.querySelector('#archiveSubmit');
+  if (submit.disabled) return;
+  if (archiveTags.step === 'offer') {
+    archiveTags.go('seek');
+    return;
+  }
+  submit.disabled = true;
   try {
     me = await api('/api/me', {
       method: 'PATCH',
@@ -772,7 +802,7 @@ archiveForm.addEventListener('submit', async (event) => {
     showToast('档案已保存');
   } catch (error) {
     archiveError.textContent = error.message;
-  }
+  } finally { submit.disabled = false; }
 });
 
 

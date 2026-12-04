@@ -98,7 +98,7 @@ details[open] > summary > .read-chevron, .public-note[open] summary > svg { tran
 .saved-heading { margin: 20px 0 10px !important; }
 .ask-about-job { width: 100%; justify-content: flex-start; padding: 10px 12px; border-radius: 8px; font-size: 13px; color: #245864; border: 1px solid #cfdee0; background: #eef6f4; }
 .ask-about-job svg:last-child { margin-left: auto; }
-#sheetContent form textarea, #intentReview textarea { min-height: 66px; height: auto; resize: vertical; }
+#sheetContent form textarea { min-height: 66px; height: auto; resize: vertical; }
 #sheetContent form p.sheet-note { font-size: 12px; }
 #talkFormError { color: #a13137; font-size: 13px; min-height: 0; margin: 6px 0; }
 .archive-options { margin: 14px 0; border-top: 1px solid #e0e7e9; padding: 12px 0 0; }
@@ -212,55 +212,132 @@ details[open] > summary > .read-chevron, .public-note[open] summary > svg { tran
 .signal-link {display:flex;align-items:center;gap:9px;padding:10px 7px;color:#385c67;text-decoration:none}
 .signal-link small {white-space:nowrap}.signal-link span {flex:1}.signal-link svg {width:14px;height:14px}
 
-/* Side-by-side project experience and partner preferences share one category selector. */
-#profileView, #archiveView { width:min(820px,calc(100% - 40px));padding-top:22px }
-.picker-heading {display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:14px}
-.profile-view .profile-intro h1 {font-size:clamp(24px,3vw,33px);line-height:1.2;margin:0 0 4px;letter-spacing:-.02em}
-.profile-view .profile-intro p {font-size:14px;line-height:1.5;color:#536773;margin:0}
-#archiveView .profile-intro {margin-bottom:14px}
-.resume-entry {display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:6px 10px;border:1px solid #cad8dd;border-radius:9px;color:#365967;background:#fff;white-space:nowrap;cursor:pointer;font-size:13px}
-.resume-entry svg {width:16px;height:16px}
-.project-form {padding:20px;border:1px solid #d7e1e5;box-shadow:0 5px 20px #193f4b08}
-.project-facets {display:flex;flex-wrap:wrap;gap:4px;padding:3px;border:1px solid #d7e1e4;background:#eff3f4;border-radius:11px;margin:0 0 13px}
-.facet-button {display:inline-flex;align-items:center;justify-content:center;gap:4px;flex:1;min-height:36px;border:0;border-radius:8px;background:transparent;color:#536774;font-size:13px;white-space:nowrap;cursor:pointer}
-.facet-button[aria-pressed=true] {background:white;box-shadow:0 1px 5px #233f4b1a;color:#163c48;font-weight:650}
-.facet-dot {width:5px;height:5px;background:#447681;border-radius:50%}
-.project-columns {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:stretch}
-.project-side {min-width:0;padding:15px 15px 12px;border:1px solid var(--side-border);border-radius:12px;background:var(--side-bg);color:var(--side-ink)}
-.project-side.offer {--side-bg:#f2f7f5;--side-border:#d0dfd9;--side-ink:#315849;--selected:#33604e}
-.project-side.seek {--side-bg:#f0f5f8;--side-border:#cddce3;--side-ink:#28556c;--selected:#2e5b71}
-.project-side h3 {margin:0 0 12px;display:flex;gap:8px;align-items:center;font-size:16px;line-height:1.4}
-.project-side h3::before {content:"";width:4px;height:16px;border-radius:4px;background:var(--selected)}
-.project-options,.picked-chips {display:flex;flex-wrap:wrap;gap:6px}
-.project-chip,.open-preference,.picked-chips button {cursor:pointer;border:1px solid var(--side-border);color:var(--side-ink);background:white;border-radius:8px;padding:5px 11px;min-height:35px;font-size:14px;line-height:1.3;text-align:center}
-.project-chip[aria-pressed=true],.open-preference[aria-pressed=true] {background:var(--selected);color:white;border-color:var(--selected);font-weight:650}
-.open-preference {display:block;margin-top:8px;background:transparent;border-style:dashed;font-size:13px}
-.more-project-tags,.picked-toggle {background:transparent;border:0;color:#406372;cursor:pointer;min-height:36px;padding:4px 0;font-size:13px}
-.more-project-tags {margin:2px auto 0;display:block}.picked-toggle {color:var(--side-ink);display:block}
-.picked-chips button {font-size:12px;padding:4px 7px;min-height:29px}
-.project-notes {border-top:1px solid #e2e9ec;margin:10px 0 0;padding-top:4px;color:#415865}
-.project-notes summary {cursor:pointer;font-size:13px;padding:10px 0}
-.project-form textarea {min-height:54px;height:auto;resize:vertical;font-size:16px}
-.project-form .match-permissions {margin:7px 0 0}
-.project-form .match-permissions label {display:flex;align-items:flex-start;gap:8px;font-size:13px;font-weight:400;line-height:1.5;margin:8px 0;color:#425866}
-.match-permissions input {flex:none;margin-top:2px}
-.project-form #profileSubmit {background:#274851;min-height:44px}
-.result-links {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-@media(max-width:600px) {
-  #profileView,#archiveView {width:calc(100% - 24px);padding-top:10px}
-  .picker-heading {flex-wrap:wrap;gap:6px;margin:0 2px 10px}.resume-entry {font-size:12px;min-height:32px}
-  .profile-view .profile-intro h1 {font-size:25px}.profile-view .profile-intro p {font-size:13px}
-  .project-form {padding:12px 10px;border-radius:13px}
-  .project-facets {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px 3px;margin-bottom:9px}
-  .facet-button {min-height:32px;font-size:12px}
-  .project-columns {gap:6px}.project-side {padding:10px 8px 6px;border-radius:9px}
-  .project-side h3 {font-size:14px;gap:5px;margin-bottom:8px}
-  .project-options {gap:4px}.project-chip,.open-preference {min-height:33px;padding:5px 8px;font-size:13px}
-  .project-notes {margin-top:3px}.match-permissions label {font-size:12px}
+.result-links { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+
+/* Keep one scroll surface between the question and the fixed page actions. */
+.site-shell.survey-active {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  padding-bottom: 0;
 }
-
-.picked-preview {margin:0 0 3px;font-size:12px;line-height:1.5;color:var(--side-ink);overflow-wrap:anywhere}
-
-.open-row {display:flex;align-items:center;flex-wrap:wrap;gap:3px 6px;margin-top:8px}
-.open-row .open-preference {margin:0}.open-row small {font-size:11px;color:#506875}
-.clear-facet {background:transparent;border:0;padding:6px 0;color:var(--side-ink);font-size:12px;cursor:pointer;text-decoration:underline}
+.survey-active > .topbar { flex: none; }
+.survey-active > main { display: flex; flex-direction: column; min-height: 0; }
+.survey-active > footer { display: none; }
+.profile-view.project-survey {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  width: min(700px, calc(100% - 40px));
+  padding: 8px 0 22px;
+}
+.survey-form {
+  --accent: #315e51;
+  --tint: #eff6f2;
+  --gutter: clamp(16px, 3vw, 32px);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: 100%;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid #d5e0e2;
+  border-radius: 18px;
+  box-shadow: 0 8px 28px #24424c0b;
+}
+.survey-form[data-step="seek"] { --accent: #305b70; --tint: #eff5f9; }
+.survey-form [hidden] { display: none !important; }
+.survey-heading { padding: 17px var(--gutter) 0; background: var(--tint); }
+.survey-meta, .group-heading, .survey-controls { display: flex; align-items: center; gap: 10px; }
+.survey-meta { justify-content: space-between; min-height: 32px; font-size: 12px; color: var(--accent); }
+.survey-meta > span { font-weight: 650; }
+.survey-meta [data-survey-progress] { margin-left: 7px; font-weight: 450; }
+.survey-heading h1 { margin: 7px 0 4px; color: #162d31; font-size: clamp(26px, 3vw, 34px); line-height: 1.22; letter-spacing: -.025em; }
+.survey-heading h1:focus { outline: none; }
+.survey-heading p { margin: 0; color: #4c6369; font-size: 14px; line-height: 1.5; }
+.survey-track { display: flex; gap: 4px; margin-top: 16px; }
+.survey-track span { flex: 1; height: 3px; border-radius: 2px; background: #d4dfe0; }
+.survey-track span:first-child, [data-step="seek"] .survey-track span { background: var(--accent); }
+.resume-entry {
+  display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 3px 0 3px 5px;
+  border: 0; background: transparent; color: var(--accent); font-size: 12px; cursor: pointer;
+}
+.resume-entry svg { width: 15px; height: 15px; }
+.survey-scroll {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #bccdce transparent;
+  padding: 0 var(--gutter) 18px;
+}
+.survey-scroll:focus-visible { outline: 2px solid #5b8390; outline-offset: -2px; }
+.survey-group { padding: 17px 0 19px; border-bottom: 1px solid #e3eaed; }
+.group-heading { min-height: 26px; justify-content: space-between; margin: 0 0 8px; }
+.group-heading h2 { margin: 0; color: #293f46; font-size: 16px; line-height: 1.45; font-weight: 650; }
+.clear-group, .survey-back { color: var(--accent); border: 0; background: transparent; font-size: 13px; cursor: pointer; }
+.clear-group { padding: 3px 0; text-decoration: underline; text-underline-offset: 3px; }
+.project-options { display: flex; flex-wrap: wrap; gap: 6px; }
+.project-chip {
+  min-height: 36px;
+  padding: 5px 13px;
+  border: 1px solid #d6dfe2;
+  border-radius: 9px;
+  background: #fff;
+  color: #344e57;
+  font-size: 14px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.project-chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: white; }
+.project-chip:focus-visible, .survey-controls button:focus-visible { outline: 2px solid #20739a; outline-offset: 2px; }
+@media (hover: hover) {
+  .project-chip:hover { border-color: var(--accent); }
+}
+.open-preference { margin: 16px 0 0; padding-inline: 17px; border-style: dashed; color: var(--accent); }
+.open-preference[aria-pressed="true"] { border-style: solid; }
+.project-notes { padding: 11px 0 0; }
+.project-notes summary { padding: 6px 0; font-size: 14px; color: var(--accent); cursor: pointer; }
+.survey-form textarea {
+  width: 100%; min-height: 52px; padding: 8px 10px; border: 1px solid #cbd9dc; border-radius: 8px;
+  background: white; color: #293f46; font: inherit; font-size: 16px; line-height: 1.45; resize: vertical;
+}
+.survey-form .survey-check { display: flex; align-items: flex-start; gap: 8px; margin: 12px 0 0; font-size: 13px; line-height: 1.5; font-weight: 400; color: #425861; }
+.survey-check input { flex: none; width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--accent); }
+.survey-bottom { padding: 11px var(--gutter) 12px; border-top: 1px solid #dce4e6; background: white; }
+.survey-bottom .form-error:empty { display: none; }
+.survey-bottom .form-error { margin: 0 0 7px; min-height: 0; }
+.survey-bottom .survey-consent { margin: 0 0 9px; }
+.survey-count { font-size: 13px; color: #526975; }
+.survey-back { min-height: 40px; padding: 3px 6px 3px 0; font-size: 14px; }
+.survey-controls .primary-button { width: min(48%, 200px); margin: 0 0 0 auto; min-height: 44px; background: var(--accent); }
+@media (max-width: 720px) {
+  .site-shell.survey-active { padding-bottom: max(80px, calc(env(safe-area-inset-bottom) + 68px)); }
+  .survey-active > .topbar { min-height: 52px; height: 52px; }
+  .profile-view.project-survey { width: calc(100% - 20px); padding: 0 0 4px; }
+  .survey-form { --gutter: 14px; border-radius: 14px; }
+  .survey-heading { padding-top: 9px; }
+  .survey-heading p { font-size: 13px; }
+  .survey-track { margin-top: 11px; }
+  .survey-group { padding: 12px 0 15px; }
+  .project-chip { min-height: 36px; padding: 5px 10px; font-size: 13px; }
+  .survey-bottom { padding-block: 9px; }
+}
+@media (max-height: 480px) {
+  .survey-active > .topbar { min-height: 40px; height: 40px; }
+  .survey-heading { padding-top: 3px; }
+  .survey-heading h1 { margin: 0; font-size: 21px; }
+  .survey-heading p { display: none; }
+  .survey-track { margin-top: 6px; }
+}
+@media (min-width: 480px) and (max-width: 720px) and (max-height: 480px) {
+  .site-shell.survey-active { padding-bottom: env(safe-area-inset-bottom); }
+  .survey-active .workspace-nav { position: static; gap: 2px; padding: 2px; box-shadow: none; }
+  .survey-active .workspace-nav button { flex: none; min-height: 29px; padding-inline: 7px; gap: 4px; }
+}
+@media (max-width: 479px) and (max-height: 480px) {
+  .site-shell.survey-active { padding-bottom: max(50px, calc(env(safe-area-inset-bottom) + 42px)); }
+  .survey-active .workspace-nav { bottom: max(4px, env(safe-area-inset-bottom)); padding: 3px; }
+  .survey-active .workspace-nav button { min-height: 32px; }
+}

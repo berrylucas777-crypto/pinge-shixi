@@ -1,4 +1,4 @@
-/* The same two-sided selector is used on first match and when editing a saved profile. */
+/* Two steps share the same project vocabulary and keep independent answers. */
 (() => {
   let catalogRequest;
   function catalog() {
@@ -14,115 +14,144 @@
   class ProjectTagPicker {
     constructor(root) {
       this.root = root;
-      this.groupIndex = 0;
-      this.expanded = false;
-      this.showPicked = {offer:false, seek:false};
+      this.form = root.closest('form');
+      this.scroller = this.form.querySelector('.survey-scroll');
+      this.submit = this.form.querySelector('[type="submit"]');
+      this.title = this.form.querySelector('[data-survey-title]');
       root.addEventListener('click', event => this.click(event));
+      this.form.querySelector('[data-survey-back]').onclick = () => {
+        if (!this.submit.disabled) this.go('offer');
+      };
     }
 
-    async set(profile = {}, groupIndex = 0, expanded = false) {
+    set(profile = {}, step = 'offer', offsets = {}) {
       this.offer = new Set(profile.tags || []);
       this.seek = new Set(profile.learn_tags || []);
       this.mode = profile.target_mode || 'topics';
-      this.showPicked = {offer:false, seek:false};
-      this.groupIndex = groupIndex;
-      this.expanded = expanded;
-      if (!this.catalog) {
-        this.root.textContent = '正在读取项目标签…';
-        try { this.catalog = await catalog(); }
-        catch {
-          this.root.innerHTML = '<p class="tag-load-error" role="status">标签暂时没有加载出来。 <button type="button" class="talk-link" data-action="retry">重新读取</button></p>';
-          return;
-        }
+      this.step = step;
+      this.offsets = {offer: 0, seek: 0, ...offsets};
+      this.drawPage();
+      if (!this.catalog && !this.loading) this.loadCatalog();
+    }
+
+    async loadCatalog() {
+      this.loading = true;
+      this.loadFailed = false;
+      this.drawGroups();
+      try {
+        this.catalog = await catalog();
+      } catch {
+        this.loadFailed = true;
+      } finally {
+        this.loading = false;
       }
-      for (const side of ['offer','seek']) {
-        this[side] = new Set([...this[side]].map(tag => Object.hasOwn(this.catalog.legacy, tag) ? this.catalog.legacy[tag] : tag));
-      }
-      this.render();
+      this.drawGroups();
     }
 
     value() {
-      return {tags:[...this.offer], learn_tags:[...this.seek], target_mode:this.mode};
+      return {tags: [...this.offer], learn_tags: [...this.seek], target_mode: this.mode};
+    }
+
+    scrollPositions() {
+      return {...this.offsets, [this.step]: this.scroller.scrollTop};
+    }
+
+    go(step) {
+      this.offsets = this.scrollPositions();
+      this.step = step;
+      this.form.querySelector('.form-error').textContent = '';
+      this.drawPage();
+      this.title.focus({preventScroll: true});
+    }
+
+    drawPage() {
+      const seeking = this.step === 'seek';
+      this.form.dataset.step = this.step;
+      this.form.querySelectorAll('[data-page]').forEach(el => { el.hidden = el.dataset.page !== this.step; });
+      this.title.textContent = seeking ? '我想找的人' : '我做过的项目';
+      this.form.querySelector('[data-survey-progress]').textContent = seeking ? '第 2 步，共 2 步' : '第 1 步，共 2 步';
+      this.form.querySelector('[data-survey-prompt]').textContent = seeking
+        ? '选你想请教的经验，方向不限可选“都可以”。'
+        : '选你愿意分享的经历，可多选，也可直接下一步。';
+      this.submit.querySelector('[data-action-label]').textContent = seeking ? this.submit.dataset.finish : '下一步';
+      this.drawGroups();
+    }
+
+    drawGroups() {
+      const open = this.step === 'seek'
+        ? '<button type="button" class="project-chip open-preference" data-open aria-pressed="false">都可以</button>'
+        : '';
+      if (!this.catalog) {
+        const status = this.loadFailed
+          ? '项目标签暂时无法加载。 <button type="button" class="talk-link" data-retry>重新读取</button>'
+          : '正在读取项目标签…';
+        this.root.innerHTML = open + '<p role="status">' + status + '</p>';
+        this.updateSelection();
+        this.scroller.scrollTop = this.offsets[this.step];
+        return;
+      }
+      const selected = this[this.step];
+      for (const tag of [...selected]) {
+        if (Object.hasOwn(this.catalog.legacy, tag)) {
+          selected.delete(tag);
+          selected.add(this.catalog.legacy[tag]);
+        }
+      }
+      const groups = this.catalog.groups;
+      const offered = new Set(groups.flatMap(group => group.options));
+      const saved = [...selected].filter(tag => !offered.has(tag));
+      const sections = saved.length ? [...groups, {name: '其他已保存标签', options: saved}] : groups;
+      this.root.innerHTML = open + sections.map((group, index) => {
+        const name = escapeHtml(group.name);
+        const id = this.root.id + '-group-' + index;
+        const clear = this.step === 'seek' && index < groups.length
+          ? '<button type="button" class="clear-group" data-clear="' + index + '" aria-label="不限' + name + '" hidden>不限此项</button>'
+          : '';
+        const chips = group.options.map(tag => {
+          const label = escapeHtml(tag);
+          return '<button type="button" class="project-chip" data-tag="' + label + '" aria-pressed="false">' + label + '</button>';
+        }).join('');
+        return '<section class="survey-group" role="group" aria-labelledby="' + id + '"><div class="group-heading"><h2 id="' +
+          id + '">' + name + '</h2>' + clear + '</div><div class="project-options">' + chips + '</div></section>';
+      }).join('');
+      this.updateSelection();
+      this.scroller.scrollTop = this.offsets[this.step];
+    }
+
+    updateSelection() {
+      const selected = this[this.step];
+      const open = this.step === 'seek' && this.mode === 'open';
+      this.root.querySelectorAll('[data-tag]').forEach(b => b.setAttribute('aria-pressed', String(selected.has(b.dataset.tag))));
+      this.root.querySelector('[data-open]')?.setAttribute('aria-pressed', String(open));
+      this.root.querySelectorAll('[data-clear]').forEach(button => {
+        button.hidden = !this.catalog.groups[Number(button.dataset.clear)].options.some(tag => selected.has(tag));
+      });
+      this.form.querySelector('[data-survey-count]').textContent = open ? '不限方向' : '已选 ' + selected.size + ' 项';
     }
 
     click(event) {
-      const b = event.target.closest('button');
-      if (!b || !this.root.contains(b)) return;
-      const {action, side, tag} = b.dataset;
-      switch (action) {
-        case 'retry': this.set(this.value()); return;
-        case 'group': this.groupIndex = Number(b.dataset.index); this.expanded = false; break;
-        case 'more': this.expanded = !this.expanded; break;
-        case 'picked': this.showPicked[side] = !this.showPicked[side]; break;
-        case 'clear-group':
-          this.catalog.groups[this.groupIndex].options.forEach(tag => this.seek.delete(tag));
-          this.mode = this.seek.size ? 'tags' : 'open';
-          break;
-        case 'open':
-          this.mode = this.mode === 'open' ? 'topics' : 'open';
-          this.seek.clear();
-          break;
-        case 'tag':
-        case 'remove': {
-          const tags = this[side];
-          if (action === 'remove' || tags.has(tag)) tags.delete(tag); else tags.add(tag);
-          if (side === 'seek') this.mode = tags.size ? 'tags' : 'topics';
-          break;
-        }
-        default: return;
+      const button = event.target.closest('button');
+      if (!button || !this.root.contains(button)) return;
+      if (button.hasAttribute('data-retry')) {
+        this.loadCatalog();
+        return;
       }
-      this.render(b);
-    }
-
-    column(side, name, choices) {
-      const selected = this[side];
-      const esc = escapeHtml;
-      const chips = choices.map(tag => '<button type="button" class="project-chip" data-action="tag" data-side="' + side +
-        '" data-tag="' + esc(tag) + '" aria-pressed="' + selected.has(tag) + '">' + esc(tag) + '</button>').join('');
-      let summary = '';
-      if (selected.size) {
-        summary = '<button type="button" class="picked-toggle" data-action="picked" data-side="' + side +
-          '" aria-expanded="' + this.showPicked[side] + '">已选 ' + selected.size + ' 项 <span aria-hidden="true">' +
-          (this.showPicked[side] ? '▴' : '▾') + '</span></button>';
-        if (!this.showPicked[side]) {
-          const preview = [...selected].slice(0, 4).join('、');
-          summary += '<p class="picked-preview">' + esc(preview) + (selected.size > 4 ? '…' : '') + '</p>';
-        }
-        if (this.showPicked[side]) summary += '<div class="picked-chips">' + [...selected].map(tag =>
-          '<button type="button" data-action="remove" data-side="' + side + '" data-tag="' + esc(tag) +
-          '" aria-label="移除' + esc(tag) + '">' + esc(tag) + ' ×</button>').join('') + '</div>';
+      const selected = this[this.step];
+      if (button.hasAttribute('data-open')) {
+        this.mode = this.mode === 'open' ? 'topics' : 'open';
+        this.seek.clear();
+      } else if (button.hasAttribute('data-clear')) {
+        this.catalog.groups[Number(button.dataset.clear)].options.forEach(tag => selected.delete(tag));
+        this.mode = selected.size ? 'tags' : 'open';
+        button.closest('.survey-group').querySelector('[data-tag]').focus({preventScroll: true});
+      } else if (button.hasAttribute('data-tag')) {
+        const tag = button.dataset.tag;
+        if (selected.has(tag)) selected.delete(tag); else selected.add(tag);
+        if (this.step === 'seek') this.mode = selected.size ? 'tags' : 'topics';
       }
-      const group = this.catalog.groups[this.groupIndex];
-      const selectedHere = side === 'seek' && group.options.some(tag => selected.has(tag));
-      const clearGroup = selectedHere ? '<button type="button" class="clear-facet" data-action="clear-group" data-side="seek">不限' +
-        esc(group.name) + '</button>' : '';
-      const open = side === 'seek' ? '<div class="open-row"><button type="button" class="open-preference" data-action="open" aria-pressed="' +
-        (this.mode === 'open') + '">都可以</button><small>不限全部分类</small></div>' : '';
-      return '<section class="project-side ' + side + '" role="group" aria-label="' + name + '"><h3>' + name + '</h3>' +
-        '<div class="project-options">' + chips + '</div>' + clearGroup + open + summary + '</section>';
-    }
-
-    render(previous) {
-      const groups = this.catalog.groups;
-      const group = groups[this.groupIndex];
-      const tabs = groups.map((g, index) => {
-        const used = g.options.some(tag => this.offer.has(tag) || this.seek.has(tag));
-        return '<button type="button" class="facet-button" data-action="group" data-index="' + index +
-          '" aria-pressed="' + (this.groupIndex === index) + '">' + escapeHtml(g.name) +
-          (used ? '<span class="facet-dot" aria-label="已选"></span>' : '') + '</button>';
-      }).join('');
-      const choices = this.expanded ? group.options : group.options.filter((tag, i) => i < 6 || this.offer.has(tag) || this.seek.has(tag));
-      const more = choices.length < group.options.length || this.expanded;
-      this.root.innerHTML = '<div class="project-facets" role="group" aria-label="标签分类">' + tabs + '</div>' +
-        '<div class="project-columns">' + this.column('offer','我做过的项目', choices) + this.column('seek','我想找的人', choices) + '</div>' +
-        (more ? '<button type="button" class="more-project-tags" data-action="more" aria-expanded="' + this.expanded + '">' +
-          (this.expanded ? '收起' : '展开全部 ' + group.options.length + ' 个') + group.name + '标签</button>' : '');
-      if (!previous) return;
-      const buttons = [...this.root.querySelectorAll('button')];
-      const next = buttons.find(b => ['action','tag','side','index'].every(key => b.dataset[key] === previous.dataset[key])) ||
-        buttons.find(b => b.dataset.action === 'tag' && b.dataset.side === previous.dataset.side);
-      next?.focus({preventScroll:true});
+      this.updateSelection();
     }
   }
+
   window.ProjectTagPicker = ProjectTagPicker;
 })();
