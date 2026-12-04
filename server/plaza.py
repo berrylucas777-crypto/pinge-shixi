@@ -1,6 +1,7 @@
 """Browse one real person per card, within the audience they chose."""
 import hashlib
 import re
+from .employers import prioritize
 from .intent import split_intro
 
 from .intent import topic_overlap
@@ -31,7 +32,7 @@ def identity(text):
         companies = [c for c in companies if not any(c != other and c in other for other in companies)]
         role = next((r for r in ROLES if r in sentence), "")
         positions.extend({"company":c, "department":"", "role":role} for c in companies)
-    return list({p["company"]:p for p in positions}.values())
+    return prioritize(list({p["company"]:p for p in positions}.values()))
 
 
 def browse(conn, uid, name_for_member, before, limit, query="", accepts_job=None):

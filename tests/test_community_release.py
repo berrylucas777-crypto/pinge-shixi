@@ -208,7 +208,8 @@ def test_person_cards_prioritize_sourced_employers_and_find_by_company(tmp_path,
         hit=client.get('/api/talk/plaza',params={'q':'百度'}).json()['archive']
         assert [c['id'] for c in hit]==[22]
         assert hit[0]['name']=='阴月有晴'
-        assert hit[0]['positions'][1]['company']=='百度'
+        assert [(p['company'],p['role']) for p in hit[0]['positions']]==[
+            ('百度','产品运营'),('完美世界','用户运营'),('掌趣','游戏运营')]
         assert client.get('/api/talk/plaza',params={'q':'抖音'}).json()['featured']['name']=='王新越'
     from server.plaza import identity
     assert identity('想去百度做产品经理')==[]

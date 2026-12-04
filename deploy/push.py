@@ -27,6 +27,7 @@ UPLOAD = [
     "server/resumes.py",
     "server/resume_worker.py",
     "server/community.py",
+    "server/employers.py",
     "server/community_contact.py",
     "server/community_archive.json",
     "assets/project-tags.js",

@@ -6,16 +6,17 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from .db import connect
+from .employers import prioritize
 from .project_tags import LABEL_GROUP, PATTERNS
 
 AUTHOR = "王新越"
 # Author-provided resume. Company and team names are self-reported.
-POSITIONS = [
+POSITIONS = prioritize([
     {"company":"抖音", "department":"社交与互动线", "role":"产品经理",
      "body":"参与新用户增长、好友推荐和熟人社交互动，做过邀请链路、互动玩法和产品体验优化。"},
     {"company":"Soul", "department":"群聊业务组 · AI 业务探索线", "role":"AI 产品经理",
      "body":"围绕群聊 AI 的发言时机、群主开关和群组互动做策略设计，整理 badcase 并建立评测集。"},
-]
+])
 PROJECTS = (
     {"title": "暨了么", "tags": ["AI Agent", "RAG", "内容社区"],
      "body": "做过校园智能助手，把课程资料、课评和办事知识接入检索。", "question": ""},
@@ -46,7 +47,8 @@ def edition(conn, query, uid):
     return {"name": AUTHOR, "positions": POSITIONS, "tags":["产品", "AI Agent", "社交", "增长"], "projects": projects, "recipient_id": row[0] if row and row[0] != uid else None,
             "own": bool(row and row[0] == uid)}
 
-ARCHIVE = json.loads(Path(__file__).with_name("community_archive.json").read_text(encoding="utf-8"))
+ARCHIVE = [{**card, "positions": prioritize(card["positions"])} for card in
+           json.loads(Path(__file__).with_name("community_archive.json").read_text(encoding="utf-8"))]
 
 
 def archive(conn, query):
