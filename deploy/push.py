@@ -29,6 +29,7 @@ UPLOAD = [
     "server/community.py",
     "server/employers.py",
     "server/community_contact.py",
+    "server/relationships.py",
     "server/community_archive.json",
     "assets/project-tags.js",
     "assets/match-preview.js",

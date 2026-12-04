@@ -9,7 +9,7 @@
   const input = $('#talkQuestion');
   const stateNames = {pending:'待回复', chatting:'站内聊天', closed:'对话已结束', accepted:'已同意约聊', written:'已文字回复', declined:'这次不方便', historical:'以前的联系'};
   let q = '', job = null, pending = null, generation = 0, accountRevision = 0;
-  let contactRequests = [], entries = [], saved = [], signals = [], ownTopic = '', visiblePeople = [];
+  let buddies = [], contactRequests = [], entries = [], saved = [], signals = [], ownTopic = '', visiblePeople = [];
   let sharedKey = new URLSearchParams(location.search).get('ask');
   let inboxFilter = 'all', suggested = [], lastInboxPaint = '', inboxVersion = null, mineSequence = 0;
 
@@ -31,7 +31,7 @@
 
   function reset() {
     accountRevision++; suggested = []; lastInboxPaint = ''; inboxVersion = null; window.PingoPartners?.reset();
-    pending = null; contactRequests = []; entries = []; saved = []; signals = []; ownTopic = ''; inboxFilter = 'all'; visiblePeople = [];
+    pending = null; buddies = []; contactRequests = []; entries = []; saved = []; signals = []; ownTopic = ''; inboxFilter = 'all'; visiblePeople = [];
     $('#incomingCount').classList.add('is-hidden');
     $('#talkInbox').replaceChildren(); syncPublisher(); clearSearch();
   }
@@ -50,9 +50,11 @@
   async function loadMine() {
     if (!me?.user) return;
     const revision = accountRevision, seq = ++mineSequence;
-    const [data, contactData] = await Promise.all([api('/api/talk/mine'), request('contact-requests')]);
+    const [data, contactData, peopleData] = await Promise.all([api('/api/talk/mine'), request('contact-requests'), request('people')]);
     if (revision !== accountRevision || seq !== mineSequence) return;
+    buddies = peopleData.people;
     contactRequests = contactData.requests;
+    syncInterestButtons();
     entries = data.exchanges; saved = data.questions; signals = data.job_intents || []; ownTopic = data.topic; syncPublisher();
     const count = entries.reduce((sum,e) => sum + e.unread + Number(e.incoming && e.status === 'pending'), 0);
     const badge = $('#incomingCount');
@@ -96,6 +98,60 @@
     return '<span class="plaza-byline">' + icon('circle-user-round') + '<span>' + esc(p.name) + '</span></span>';
   }
   let featured = null, archiveRows = [], archiveShown = 0, liveOnly = false;
+  function relationship(kind,id) {
+    return buddies.find(p => (p.kind === kind && p.target_id === Number(id)) ||
+      (kind === 'archive' && p.archive_id === Number(id)));
+  }
+  function interestButton(kind,id,name,compact=false) {
+    const selected=Boolean(relationship(kind,id)?.interested);
+    return '<button type="button" class="interest-button' + (compact ? ' is-compact' : '') +
+      '" data-interest-kind="' + kind + '" data-interest-id="' + Number(id) + '" data-interest-name="' + esc(name) +
+      '" aria-pressed="' + selected + '" aria-label="' + (selected ? '取消对' : '标记') + esc(name) + (selected ? '的感兴趣标记' : '为感兴趣') + '">' +
+      icon(selected ? 'bookmark-check' : 'bookmark') + '<span>' + (selected ? '已感兴趣' : '感兴趣') + '</span></button>';
+  }
+  function syncInterestButtons() {
+    document.querySelectorAll('[data-interest-kind]').forEach(button => {
+      const selected=Boolean(relationship(button.dataset.interestKind,button.dataset.interestId)?.interested);
+      button.setAttribute('aria-pressed',String(selected));
+      button.setAttribute('aria-label',(selected ? '取消对' : '标记') + button.dataset.interestName + (selected ? '的感兴趣标记' : '为感兴趣'));
+      button.innerHTML=icon(selected ? 'bookmark-check' : 'bookmark') + '<span>' + (selected ? '已感兴趣' : '感兴趣') + '</span>';
+    });
+    icons();
+  }
+  document.addEventListener('click', event => {
+    const button=event.target.closest('[data-interest-kind]');
+    if (!button) return;
+    event.preventDefault();event.stopPropagation();
+    const kind=button.dataset.interestKind,id=Number(button.dataset.interestId);
+    const desired=!relationship(kind,id)?.interested;
+    const hadDetail=!infoSheet.classList.contains('is-hidden');
+    const restore=() => {
+      if (!hadDetail) return;
+      const card=grid.querySelector(kind === 'archive' ? '[data-archive="' + id + '"]' : '[data-person="' + id + '"]');
+      if (card) {card.click();return;}
+      const person=relationship(kind,id);
+      if (person?.profile) showArchivePerson(person.profile);
+      else if (person?.kind==='member' && person.can_message) showPerson({...person,id:person.target_id});
+    };
+    withAccount('验证邮箱后，将这位搭子保存在“我的搭子”，以后可以继续联系。', () => run(button,async () => {
+      await request('people/' + kind + '/' + id + '/interest','PUT',{interested:desired});
+      await loadMine();
+      if (!$('#talksView').classList.contains('is-hidden')) drawInbox();
+      showToast(desired ? '已加入我的搭子' : '已取消感兴趣，已有对话和推荐仍保留');
+    }),restore);
+  });
+  function detailInterest(kind,id,name) {
+    $('#sheetTitle')?.insertAdjacentHTML('afterend',interestButton(kind,id,name));
+    icons();
+  }
+  function addPersonTile(card,kind,id,name,own=false) {
+    const tile=document.createElement('article');
+    tile.className='plaza-tile';tile.dataset.personRank=card.dataset.personRank || '0';
+    tile.append(card);
+    if (!own) tile.insertAdjacentHTML('beforeend',interestButton(kind,id,name,true));
+    grid.append(tile);
+    if (resize) {grid.classList.add('is-flowing');sizeCards([tile]);resize.observe(tile);}
+  }
   function identityCard(name, positions, fallback) {
     const first = positions?.[0], company = first?.company || '经历待补充';
     const initials = Array.from(name || '搭子').slice(0,2).join('');
@@ -144,17 +200,7 @@
     };
     withAccount('验证邮箱后，为你向后台申请这位本人的联系方式。', submit, back);
   }
-  function appendArchive(n, focus = false) {
-    const start = archiveShown, batch = archiveRows.slice(start, start + n);
-    for (const p of batch) {
-      const card = document.createElement('button');
-      card.type = 'button'; card.className = 'plaza-card plaza-archive'; card.dataset.archive = p.id;
-      card.dataset.personRank = p.named_company ? 3 : p.positions?.some(position => position.company !== "公司未公开" && !position.company.includes("初创")) ? 2 : p.offer ? 1 : 0;
-      card.setAttribute('aria-haspopup','dialog');
-      card.innerHTML = '<span class="plaza-card-copy">' + identityCard(p.name, p.positions, p.offer ? '项目经历待补充' : '正在探索职业方向') +
-        (p.offer ? '<span class="person-excerpt">' + esc(p.offer) + '</span>' : '') +
-        '</span><span class="plaza-card-foot"><span class="plaza-byline">社群成员</span><span>查看经历</span></span>';
-      card.onclick = () => {
+  function showArchivePerson(p) {
         openSheet('<div class="plaza-detail person-profile"><div class="person-profile-head"><span class="person-avatar" aria-hidden="true">' +
           esc(Array.from(p.name).slice(0,2).join('')) + '</span><div><span class="match-kicker">社群成员 · 经历自述</span><h2 id="sheetTitle">' +
           esc(p.name) + '</h2></div></div>' + positionDetails(p.positions) +
@@ -166,7 +212,8 @@
           '<div class="person-contact-action"><p><strong>暂无联系方式</strong><span>可以发给后台人工获取，进度保存在“我的搭子”。</span></p>' +
           '<button id="archiveContact" class="match-start">请后台帮我获取</button></div>' +
           '<button type="button" class="talk-link" id="archiveFlag">纠错或申请撤下</button></div>');
-        $('#archiveContact').onclick = e => run(e.currentTarget, () => requestPersonContact(p, () => card.click()));
+        detailInterest('archive',p.id,p.name);
+        $('#archiveContact').onclick = e => run(e.currentTarget, () => requestPersonContact(p, () => showArchivePerson(p)));
         $('#archiveFlag').onclick = () => {
           openSheet('<h2 id="sheetTitle">复核这张群友卡</h2><p>' + esc(p.offer || p.seek) + '</p><form id="archiveFlagForm">' +
             '<label>原因<select name="reason"><option>资料有误</option><option>希望撤下这张卡</option><option>包含隐私</option></select></label>' +
@@ -180,13 +227,23 @@
               await request('archive/' + p.id + '/flag','POST',body);
               closeSheet(); showToast('已提交复核申请');
             };
-            withAccount('验证邮箱后提交，申请内容仅管理员可见。', () => run(form.querySelector('button'),send), () => card.click());
+            withAccount('验证邮箱后提交，申请内容仅管理员可见。', () => run(form.querySelector('button'),send), () => showArchivePerson(p));
           };
         };
 
-      };
-      grid.append(card);
-      if (resize) { grid.classList.add('is-flowing'); sizeCards([card]); resize.observe(card); }
+  }
+  function appendArchive(n, focus = false) {
+    const start = archiveShown, batch = archiveRows.slice(start, start + n);
+    for (const p of batch) {
+      const card = document.createElement('button');
+      card.type = 'button'; card.className = 'plaza-card plaza-archive'; card.dataset.archive = p.id;
+      card.dataset.personRank = p.named_company ? 3 : p.positions?.some(position => position.company !== "公司未公开" && !position.company.includes("初创")) ? 2 : p.offer ? 1 : 0;
+      card.setAttribute('aria-haspopup','dialog');
+      card.innerHTML = '<span class="plaza-card-copy">' + identityCard(p.name, p.positions, p.offer ? '项目经历待补充' : '正在探索职业方向') +
+        (p.offer ? '<span class="person-excerpt">' + esc(p.offer) + '</span>' : '') +
+        '</span><span class="plaza-card-foot"><span class="plaza-byline">社群成员</span><span>查看经历</span></span>';
+      card.onclick = () => showArchivePerson(p);
+      addPersonTile(card,'archive',p.id,p.name);
       if (focus && archiveShown === start) card.focus({preventScroll:true});
       archiveShown++;
     }
@@ -208,13 +265,13 @@
         (item.recipient_id ? '<button class="match-start" id="featuredAsk">私信约聊</button><p class="sheet-note">先打个招呼，再一起商量线上聊或喝咖啡。</p>' :
         '<p class="sheet-note">' + (item.own ? '这是你开放给大家阅读的个人经历。' : '暂无联系方式，可以发给后台人工获取。') +
           '</p>' + (item.own ? '' : '<button type="button" id="featuredContact" class="match-start">请后台帮我获取</button>')) + '</div>');
+      if (!item.own) detailInterest(item.recipient_id ? 'member' : 'archive',item.recipient_id || 0,item.name);
       const contact = $('#featuredContact');
       if (contact) contact.onclick = () => requestPersonContact({id:0,name:item.name,positions:item.positions}, () => card.click());
       const ask = $('#featuredAsk');
       if (ask) ask.onclick = () => askPerson(item.recipient_id, item.name, '抖音社交产品与 Soul 群聊 AI 经历', '你好，看到你在抖音和 Soul 做过社交产品，我对这段经历很感兴趣。方便找个时间线上聊聊或约杯咖啡吗？', null, 'consult', null, true);
     };
-    grid.append(card); icons();
-    if (resize) { grid.classList.add('is-flowing'); sizeCards([card]); resize.observe(card); }
+    addPersonTile(card,item.recipient_id ? 'member' : 'archive',item.recipient_id || 0,item.name,item.own); icons();
   }
   function discussionTopics(topics) {
     const box = $('#communityTopics'), zone = $('#discussionChips');
@@ -227,23 +284,17 @@
     }
   }
   function appendPeople(people) {
-    const count = grid.childElementCount;
-    grid.insertAdjacentHTML('beforeend', people.map(p => {
-      const relevant = p.experience || p.topic;
-      return '<button type="button" class="plaza-card" data-person="' + Number(p.id) + '" data-person-rank="' +
-        (p.positions?.length ? 3 : 1) + '" aria-haspopup="dialog">' +
-        '<span class="plaza-card-copy">' + identityCard(p.name,p.positions, p.tags.slice(0,2).join(' / ') || '经验交流') +
-        (relevant ? '<span class="person-excerpt">' + esc(relevant) + '</span>' : '') + chips(p.tags.slice(0,2)) + '</span>' +
-        '<span class="plaza-card-foot"><span class="plaza-byline">开放交流</span><span>认识一下</span></span></button>';
-    }).join(''));
-    rankCards(); icons();
-    if (resize && people.length) {
-      const added = [...grid.querySelectorAll('[data-person]')].filter(card => !card.dataset.measured);
-      added.forEach(card => {card.dataset.measured = 'true';});
-      grid.classList.add('is-flowing');
-      sizeCards(added);
-      added.forEach(card => resize.observe(card));
+    for (const p of people) {
+      const card=document.createElement('button');
+      card.type='button';card.className='plaza-card';card.dataset.person=p.id;
+      card.dataset.personRank=p.positions?.length ? 3 : 1;card.setAttribute('aria-haspopup','dialog');
+      const relevant=p.experience || p.topic;
+      card.innerHTML='<span class="plaza-card-copy">' + identityCard(p.name,p.positions,p.tags.slice(0,2).join(' / ') || '经验交流') +
+        (relevant ? '<span class="person-excerpt">' + esc(relevant) + '</span>' : '') + chips(p.tags.slice(0,2)) +
+        '</span><span class="plaza-card-foot"><span class="plaza-byline">开放交流</span><span>认识一下</span></span>';
+      addPersonTile(card,'member',p.id,p.name);
     }
+    rankCards();icons();
   }
   function showPerson(p) {
     const scope = p.scope === 'public' ? '本人公开的话题' : '本人向站内成员开放';
@@ -255,6 +306,7 @@
       '<button type="button" id="plazaAsk" class="match-start">' + esc(contactLabel(p.id,'私信约聊')) + icon('message-circle') + '</button>' +
       '<button type="button" id="plazaReport" class="talk-link">举报这张卡</button></div>');
     icons();
+    detailInterest('member',p.id,p.name);
     $('#plazaAsk').onclick = event => run(event.currentTarget, () =>
       askPerson(p.id, p.name, headline(p), currentQuestion() || '你好，看到你' + (p.positions?.length ? '在' + p.positions[0].company + '的经历' : '分享的经历') + '，我很感兴趣。方便找个时间线上聊聊或约杯咖啡吗？', job, 'consult', null, true));
     $('#plazaReport').onclick = () => withAccount('验证邮箱后可以举报这张经验卡。', () => openReport(p.id, p.name), () => showPerson(p));
@@ -530,43 +582,79 @@
     };
   }
 
+  function buddyThread(p) {
+    return entries.find(e => (p.exchange_ids || []).includes(e.id) && (e.unread || e.incoming && e.status==='pending')) ||
+      entries.find(e => e.id===p.exchange_id);
+  }
+  function openBuddy(p) {
+    if (!p) return;
+    const thread=buddyThread(p);
+    if (thread) return run(null,()=>window.PingoPartners.open(thread));
+    const contact=contactRequests.find(r=>r.id===p.request_id);
+    if (contact) return showContactRequest(contact);
+    const match=suggested.find(m=>p.kind==='member' && m.person.id===p.target_id);
+    if (match && p.available) return startMatch(match);
+    if (!p.available) {
+      openSheet('<h2 id="sheetTitle">' + esc(p.name) + '</h2><p>对方已收起资料，暂时不能发起新的邀请。已有记录仍保留在你的列表中。</p>');
+      detailInterest(p.kind,p.target_id,p.name);return;
+    }
+    if (p.kind==='member' && p.can_message) {
+      const draft='你好，看到你' + (p.positions?.[0]?.company ? '在' + p.positions[0].company + '的经历' : '分享的经历') +
+        '，我很感兴趣。方便找个时间线上聊聊或约杯咖啡吗？';
+      return askPerson(p.target_id,p.name,p.experience || p.topic,draft,null,'consult',null,true);
+    }
+    if (p.profile) return showArchivePerson(p.profile);
+    openSheet('<div class="plaza-detail"><h2 id="sheetTitle">' + esc(p.name) + '</h2>' + positionDetails(p.positions) +
+      '<p>' + esc(p.experience) + '</p><p class="sheet-note">暂无联系方式，可以发给后台人工获取。</p>' +
+      '<button id="buddyContact" class="match-start">请后台帮我获取</button></div>');
+    detailInterest(p.kind,p.target_id,p.name);
+    $('#buddyContact').onclick=()=>requestPersonContact({id:p.archive_id ?? p.target_id,name:p.name,positions:p.positions},()=>openBuddy(p));
+  }
+
   function drawInbox() {
     const previous = $('#talkInbox').contains(document.activeElement) ? document.activeElement?.dataset : null;
-    const active = entries.filter(e => inboxFilter === 'all' || (inboxFilter === 'new' ? e.unread || (e.incoming && e.status === 'pending') :
-      ['chatting','accepted'].includes(e.status)));
-    const byPeer = new Map();
-    for (const e of active) {
-      if (!byPeer.has(e.peer_id)) byPeer.set(e.peer_id, []);
-      byPeer.get(e.peer_id).push(e);
-    }
-    const chips = [['all','全部'],['new','待回应与未读'],['chat','聊天中']].map(([key,label]) =>
+    const chips = [['all','全部'],['interest','感兴趣'],['recommended','系统推荐'],['new','待回应与未读'],['chat','聊天中']].map(([key,label]) =>
       '<button class="filter-chip" aria-pressed="' + (key === inboxFilter) + '" data-inbox-filter="' + key + '">' + label + '</button>').join('');
-    const threads = [...byPeer.values()].map(([first,...older]) => window.PingoPartners.cell(first, statusText(first)) +
-      (older.length ? '<details class="older-threads"><summary>与这位搭子的其他交流（' + older.length + '）</summary>' + older.map(e => window.PingoPartners.cell(e, statusText(e))).join('') + '</details>' : '')).join('');
     const drafts = saved.map(s => '<article class="saved-question" data-draft="' + s.id + '"><h3>' + esc(s.question) + '</h3>' +
       (s.job ? '<p>' + jobLink(s.job) + '</p>' : '') +
       '<div class="question-tools"><button class="talk-link" data-action="search">继续找人</button><button class="talk-link" data-action="share">请朋友回答</button><button class="talk-link" data-action="remove">删除问题</button></div></article>').join('');
-    const peers = suggested.filter(m => !entries.some(e => m.person.id === e.peer_id && ['accepted','chatting','pending'].includes(e.status)));
-    const invites = peers.length ? '<section class="suggested-partners"><h2>已匹配，还没聊过</h2>' +
-      peers.map(m => '<button class="partner-row" data-suggest="' + m.person.id + '"><span class="peer-mark">' + icon('user-round') +
-        '</span><span class="peer-copy"><strong>' + esc(m.person.name) + '</strong><span>' + esc(m.can_share || m.reason) +
-        '</span></span><span class="row-cta">打个招呼</span></button>').join('') + '</section>' : '';
     const empty = me?.user ? entries.length ? '这个分类暂时没有消息。' : '还没有邀请。找到想聊的人后，在推荐卡上发出第一个问题。' : '登录后可以查看自己的邀请和对话。也可以先按经历找人。';
-    const contactCells = inboxFilter === 'chat' ? '' : contactRequests.filter(r => r.status !== 'cancelled').map(r =>
-      '<button type="button" class="partner-row contact-request-cell" data-person-contact="' + r.id + '"><span class="peer-mark">' + icon('contact-round') +
-      '</span><span class="peer-copy"><strong>' + esc(r.name) + '</strong><span>' + esc(contactStatus(r)) +
-      '</span><small>' + esc(r.positions.map(p => p.company).join('、')) + '</small></span>' + icon('chevron-right') + '</button>').join('');
-    const html = (entries.length || contactRequests.length ? '<div class="inbox-filters">' + chips + '</div>' : '') +
-      (threads + contactCells || '<div class="partners-empty"><strong>' + (entries.length ? '暂时没有新动态' : '第一段对话，从匹配开始') +
-        '</strong><p>' + empty + '</p><button type="button" id="firstAsk" class="talk-link">去匹配搭子 →</button></div>') +
-      (inboxFilter === 'all' ? invites : '') +
+    const labels={interest:'我感兴趣',recommendation:'系统推荐',chat:'已发起交流',contact:'人工联系'};
+    const people=buddies.filter(p => inboxFilter === 'all' ||
+      (inboxFilter === 'interest' ? p.interested : inboxFilter === 'recommended' ? p.sources.includes('recommendation') :
+       inboxFilter === 'chat' ? entries.some(e => (p.exchange_ids || []).includes(e.id) && ['chatting','accepted'].includes(e.status)) :
+       entries.some(e => (p.exchange_ids || []).includes(e.id) && (e.unread || e.incoming && e.status==='pending'))));
+    const cells=people.map(p => {
+      const thread=buddyThread(p),contact=contactRequests.find(r => r.id===p.request_id);
+      let cell;
+      if (thread) {
+        cell=window.PingoPartners.cell(thread,statusText(thread)).replace('<button ', '<button data-buddy-key="' + esc(p.key) + '" ')
+          .replace('</strong>','</strong><small class="buddy-origin">' + p.sources.map(s=>labels[s]).join(' · ') + '</small>');
+      } else {
+        const match=suggested.find(m=>m.person.id===p.target_id && p.kind==='member');
+        const status=contact ? contactStatus(contact) : !p.available ? '资料已收起' : p.sources.includes('recommendation') ? '已推荐，尚未联系' : '已收藏，尚未联系';
+        cell='<button type="button" class="partner-row" data-buddy-key="' + esc(p.key) + '"' +
+          (contact ? ' data-person-contact="' + contact.id + '"' : match ? ' data-suggest="' + p.target_id + '"' : '') +
+          '><span class="peer-mark">' + icon('user-round') + '</span><span class="peer-copy"><strong>' + esc(p.name) +
+          '</strong><span class="peer-preview">' + esc(p.positions.map(v=>[v.company,v.department,v.role].filter(Boolean).join(' ')).join('、') || p.experience || p.tags.join('、')) +
+          '</span><small>' + esc(p.sources.map(s=>labels[s]).join(' · ') + ' · ' + status) + '</small></span>' + icon('chevron-right') + '</button>';
+      }
+      const older=(p.exchange_ids || []).filter(id=>id!==thread?.id).map(id=>entries.find(e=>e.id===id)).filter(Boolean);
+      const history=older.length ? '<details class="older-threads"><summary>之前的交流（' + older.length + '）</summary>' +
+        older.map(e=>window.PingoPartners.cell(e,statusText(e))).join('') + '</details>' : '';
+      return '<article class="buddy-list-item">' + cell + interestButton(p.kind,p.target_id,p.name,true) + history + '</article>';
+    }).join('');
+    const html = (buddies.length ? '<div class="inbox-filters">' + chips + '</div>' : '') +
+      (cells ? '<section class="suggested-partners buddy-people" aria-label="我的搭子列表">' + cells + '</section>' :
+       '<div class="partners-empty"><strong>' + (buddies.length ? '这个分类暂时没有搭子' : '感兴趣的人，都留在这里') +
+        '</strong><p>' + (buddies.length ? '可以切换分类查看其他人。' : empty) + '</p><button type="button" id="firstAsk" class="talk-link">去匹配搭子 →</button></div>') +
       (signals.length ? '<details class="saved-questions"><summary>我开放的岗位匹配意向（' + signals.length + '）</summary>' +
         signals.map(s => '<a class="signal-link" href="/?' + esc(new URLSearchParams({job:s.job_id, people:s.purpose}).toString()) +
           '"><small>' + (s.purpose === 'prepare' ? '一起准备' : '我愿分享') + '</small><span>' + esc(s.title) +
           '</span>' + icon('chevron-right') + '</a>').join('') + '</details>' : '') +
       (drafts ? '<details class="saved-questions"><summary>我保存的问题（' + saved.length + '）</summary>' + drafts + '</details>' : '');
-    if (html + contactCells === lastInboxPaint && $('#talkInbox').childElementCount) return;
-    lastInboxPaint = html + contactCells;
+    if (html === lastInboxPaint && $('#talkInbox').childElementCount) return;
+    lastInboxPaint = html;
     $('#talkInbox').innerHTML = html; icons();
     if (previous?.thread) $('#talkInbox [data-thread="' + previous.thread + '"]')?.focus({preventScroll:true});
     if (previous?.inboxFilter) $('#talkInbox [data-inbox-filter="' + previous.inboxFilter + '"]')?.focus({preventScroll:true});
@@ -576,7 +664,8 @@
     if (!me?.user) { drawInbox(); return; }
     const rev = accountRevision;
     try {
-      const [_, data] = await Promise.all([loadMine(), me.user.profile_complete ? api('/api/matches') : Promise.resolve({matches:[]})]);
+      const data = me.user.profile_complete ? await api('/api/matches') : {matches:[]};
+      await loadMine();
       if (!me?.user || rev !== accountRevision) return;
       suggested = data.matches; drawInbox();
     } catch (error) { lastInboxPaint = ''; $('#talkInbox').innerHTML = '<p class="talk-empty">' + esc(error.message) + ' <button class="talk-link" id="retryInbox">重新加载</button></p>'; }
@@ -603,6 +692,7 @@
     if (!b) return;
     if (b.id === 'firstAsk') return recommendations();
     if (b.id === 'retryInbox') return inbox();
+    if (b.dataset.buddyKey) return openBuddy(buddies.find(p => p.key===b.dataset.buddyKey));
     if (b.dataset.personContact) return showContactRequest(contactRequests.find(r => r.id === Number(b.dataset.personContact)));
     if (b.dataset.thread) return run(null, () => window.PingoPartners.open(entries.find(e => e.id === Number(b.dataset.thread))));
     if (b.dataset.suggest) {
@@ -669,6 +759,7 @@
   }
 
   window.PingoTalk = {
+    interestButton, syncInterestButtons,
     hasPending: () => Boolean(pending), withAccount, home, inbox, clearSearch, currentQuestion, askPerson, contactLabel, startMatch, recommendations, publishExperience: button => run(button, () => editTopic()), writtenReply, noteDialog, loadMine, reset,
     shareFromProfile: () => {
       const question = me?.user?.looking_for;

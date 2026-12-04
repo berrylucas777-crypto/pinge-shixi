@@ -119,7 +119,10 @@ def create_invite(user, body, mail, app_url, rate_limit):
             raise HTTPException(403, "仅能向匹配到且想请教相关经历的搭子发起分享")
         if body.purpose == "prepare" and not job:
             raise HTTPException(422, "请选择想一起准备的岗位")
-        allowed = target["has_topic"] or open_pool or matched
+        previous_recommendation = target["ask_scope"] != "off" and target["pool_status"] == "active" and score_pair(user, dict(target))["relevant"] and conn.execute(
+            "SELECT 1 FROM person_relationships WHERE user_id=? AND target_kind='member' AND target_id=? AND recommended_at IS NOT NULL",
+            (user["id"], body.recipient_id)).fetchone()
+        allowed = target["has_topic"] or open_pool or matched or previous_recommendation
         if job:
             allowed = partners.signal_exists(conn, job["id"], body.recipient_id, body.purpose)
             if body.purpose == "consult":

@@ -261,6 +261,17 @@ CREATE TABLE IF NOT EXISTS job_sync_runs (
 );
 CREATE INDEX IF NOT EXISTS idx_jobs_active ON jobs(active, updated_at);
 
+CREATE TABLE IF NOT EXISTS person_relationships (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  target_kind TEXT NOT NULL CHECK(target_kind IN ('member','archive')),
+  target_id INTEGER NOT NULL,
+  interested INTEGER NOT NULL DEFAULT 0,
+  recommended_at TEXT,
+  recommendation_period TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY(user_id,target_kind,target_id)
+);
 CREATE TABLE IF NOT EXISTS person_contact_requests (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -374,6 +385,9 @@ def init_db() -> None:
             "SELECT 1 FROM sqlite_master WHERE type='table' AND name='job_portal_listings'").fetchone()
         conn.executescript(SCHEMA)
         _add_missing_columns(conn)
+        conn.execute("""INSERT OR IGNORE INTO person_relationships
+            (user_id,target_kind,target_id,recommended_at,recommendation_period)
+            SELECT user_id,'member',candidate_id,CURRENT_TIMESTAMP,period FROM matches""")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_interview_job ON job_experiences(job_id,kind,status)")
         if legacy_jobs:
             # Older releases only imported internships from the campus portal.

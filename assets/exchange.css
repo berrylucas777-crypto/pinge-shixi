@@ -465,3 +465,21 @@ details[open] > summary > .read-chevron, .public-note[open] summary > svg { tran
 .person-city{display:flex;gap:5px;align-items:center;font-size:13px}.person-city svg{width:14px;height:14px}
 .contact-progress{padding:10px 12px;border-radius:9px;background:#eaf3f8;font-weight:650}
 .person-contact-result{padding:12px 0}.person-contact-result p{font-weight:650;user-select:all}
+
+.plaza-tile{position:relative;min-width:0}
+.plaza-tile .plaza-card{height:100%}
+.interest-button{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:34px;padding:6px 9px;border:1px solid #cbdce7;border-radius:9px;background:#fff;color:#466579;font:inherit;font-size:12px;cursor:pointer}
+.interest-button svg{width:16px;height:16px;flex:none}
+.interest-button[aria-pressed=true]{color:#17638f;border-color:#b6d7e9;background:#eaf4fb}
+.interest-button.is-compact{width:32px;height:32px;min-height:32px;padding:6px}
+.interest-button.is-compact span{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.plaza-tile>.interest-button{position:absolute;top:9px;right:8px}
+.plaza-tile .person-header{padding-right:24px}
+.plaza-detail>h2+.interest-button{margin:0 0 14px}
+.person-profile-head .interest-button{margin:5px 0 0}
+.buddy-list-item{position:relative;min-width:0}
+.buddy-list-item>.partner-row{padding-right:50px;width:100%}
+.buddy-list-item>.interest-button{position:absolute;right:9px;top:50%;transform:translateY(-50%)}
+.buddy-origin{color:#607889;font-size:11px}
+.buddy-people{display:grid;gap:7px}
+.inbox-filters{flex-wrap:wrap}

@@ -1089,3 +1089,99 @@ def test_person_contact_login_resumes_this_person_then_operator_reply(browser_ap
     expect(page.locator('#contactValue')).to_have_text('test-coffee-contact')
     assert not errors
     page.close()
+
+
+def test_star_archive_survives_login_reload_and_contact_joins_same_buddy(browser_app):
+    browser,url,db,expect=browser_app
+    page=browser.new_page(viewport={'width':390,'height':844})
+    errors=[]
+    page.on('pageerror',lambda e: errors.append(str(e)))
+    page.goto(url)
+    tile=page.locator('.plaza-tile').filter(has=page.locator('[data-archive="58"]'))
+    star=tile.locator('[data-interest-kind]')
+    star.click()
+    expect(page.locator('#loginDialog')).to_be_visible()
+    verify_dialog(page,'interest-archive@example.com')
+    expect(star).to_have_attribute('aria-pressed','true')
+    expect(page.locator('#infoSheet')).not_to_be_visible()
+    with db.connect() as conn:
+        assert conn.execute('SELECT COUNT(*) FROM person_contact_requests').fetchone()[0]==0
+        assert conn.execute('SELECT COUNT(*) FROM exchanges').fetchone()[0]==0
+    page.locator('.workspace-nav [data-destination=talks]').click()
+    row=page.locator('[data-buddy-key="archive:58"]')
+    expect(row).to_contain_text('七天半')
+    expect(row).to_contain_text('我感兴趣')
+    page.screenshot(path='/tmp/pingo-buddy-saved-390.png',full_page=True)
+    page.reload()
+    row.click()
+    expect(page.locator('.person-experience-list')).to_contain_text('前期参与跨境电商选品')
+    page.locator('#archiveContact').click()
+    expect(page.locator('.contact-progress')).to_have_text('等待后台获取')
+    page.locator('#closeSheet').click()
+    expect(page.locator('[data-buddy-key="archive:58"]')).to_have_count(1)
+    expect(page.locator('[data-buddy-key="archive:58"]')).to_contain_text('人工联系')
+    page.locator('.buddy-list-item [data-interest-kind]').click()
+    expect(page.locator('[data-buddy-key="archive:58"]')).to_have_count(1)
+    expect(page.locator('.buddy-list-item [data-interest-kind]')).to_have_attribute('aria-pressed','false')
+    assert not errors
+    page.close()
+
+
+def test_recommendation_star_and_private_conversation_share_one_person(browser_app):
+    browser,url,db,expect=browser_app
+    host=browser.new_page()
+    host.goto(url+'/?view=talks')
+    host.locator('#jobLogin').click()
+    verify_dialog(host,'star-host@example.com')
+    expect(host.locator('#loginDialog')).not_to_be_visible()
+    assert host.request.post(url+'/api/me/onboard',data={'experience':'在百度用 SQL 做过看板','content_confirmed':True,'ask_scope':'pool'}).ok
+    assert host.request.patch(url+'/api/me',data={'name':'做看板的同学'}).ok
+    hid=host.request.get(url+'/api/me').json()['user']['id']
+    host.request.put(url+'/api/talk/topic',data={'topic':'在百度用 SQL 做过看板','publish':True})
+    page=browser.new_page(viewport={'width':390,'height':844})
+    page.goto(url+'/?view=talks')
+    page.locator('#jobLogin').click()
+    verify_dialog(page,'star-reader@example.com')
+    expect(page.locator('#loginDialog')).not_to_be_visible()
+    uid=page.request.get(url+'/api/me').json()['user']['id']
+    from test_relationships import slate
+    slate(db,uid,[hid],'browser-round')
+    page.goto(url)
+    tile=page.locator('.plaza-tile').filter(has=page.locator('[data-person="'+str(hid)+'"]'))
+    tile.locator('[data-interest-kind]').click()
+    expect(tile.locator('[data-interest-kind]')).to_have_attribute('aria-pressed','true')
+    page.locator('.workspace-nav [data-destination=talks]').click()
+    key='member:'+str(hid)
+    row=page.locator('[data-buddy-key="'+key+'"]')
+    expect(row).to_have_count(1)
+    expect(row).to_contain_text('系统推荐')
+    expect(row).to_contain_text('我感兴趣')
+    row.click()
+    # The current slate is supplied directly for this test, so the person opens
+    # their profile before composing an invitation.
+    if page.locator('#plazaAsk').is_visible():
+        page.locator('#plazaAsk').click()
+    page.locator('#inviteQuestion').fill('想交流一下你的 SQL 项目。')
+    page.locator('#composeInvite button').click()
+    expect(page.locator('[data-buddy-key="'+key+'"]')).to_have_count(1)
+    expect(page.locator('[data-buddy-key="'+key+'"]')).to_have_attribute('data-thread',__import__('re').compile(r'\d+'))
+    page.locator('[data-buddy-key="'+key+'"]').click()
+    expect(page.locator('#chatDialog')).to_be_visible()
+    old_id=page.locator('[data-buddy-key="'+key+'"]').get_attribute('data-thread')
+    page.locator('#chatDialog [aria-label="关闭对话"]').click()
+    host.goto(url+'/?view=talks')
+    host.locator('[data-thread]').click()
+    host.get_by_role('button',name='同意站内聊').click()
+    host.locator('#chatText').fill('之前的 SQL 项目可以继续聊。')
+    host.get_by_role('button',name='发送',exact=True).click()
+    response=page.request.post(url+'/api/talk/invites',data={'recipient_id':hid,'question':'另一次交流邀请'})
+    assert response.ok
+    page.goto(url+'/?view=talks')
+    page.get_by_role('button',name='聊天中',exact=True).click()
+    expect(page.locator('[data-buddy-key="'+key+'"]')).to_have_count(1)
+    page.get_by_role('button',name='待回应与未读',exact=True).click()
+    expect(page.locator('[data-buddy-key="'+key+'"]')).to_have_count(1)
+    expect(page.locator('[data-buddy-key="'+key+'"]')).to_have_attribute('data-thread',old_id)
+    page.locator('[data-buddy-key="'+key+'"]').click()
+    expect(page.locator('#chatLog')).to_contain_text('之前的 SQL 项目可以继续聊。')
+    page.close();host.close()

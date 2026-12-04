@@ -178,7 +178,13 @@ def mount(router, current_user, rate_limit, entry):
               (SELECT MAX(id) FROM exchange_messages WHERE exchange_id IN mine) AS last_message,
               (SELECT SUM(last_read_id) FROM exchange_reads WHERE user_id=?) AS read_cursor FROM mine""",
                                (uid, uid, uid)).fetchone()
-            return dict(row)
+            result=dict(row)
+            result["people"]=dict(conn.execute("""SELECT COUNT(*) AS total,SUM(interested) AS interests,
+                MAX(updated_at) AS updated,MAX(recommended_at) AS recommended FROM person_relationships WHERE user_id=?""",(uid,)).fetchone())
+            result["contact_requests"]=dict(conn.execute("""SELECT COUNT(*) AS total,MAX(updated_at) AS updated,
+                SUM(CASE status WHEN 'provided' THEN 3 WHEN 'unavailable' THEN 2 WHEN 'cancelled' THEN 1 ELSE 0 END) AS state
+                FROM person_contact_requests WHERE user_id=?""",(uid,)).fetchone())
+            return result
 
     @router.get("/invites/{eid}/messages")
     def history(eid: int, before: Optional[int] = Query(None, ge=1),

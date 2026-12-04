@@ -435,7 +435,7 @@ function renderMatches() {
     const direction = {mutual:'可以互相交流',offer:'对方想请教你',ask:'你可以向对方请教'}[item.direction] || '经历匹配';
     return `
       <article class="match-card exchange-match" data-id="${person.id}">
-        <div class="match-topline"><span class="match-number">${index + 1} · ${direction}</span></div>
+        <div class="match-topline"><span class="match-number">${index + 1} · ${direction}</span>${window.PingoTalk.interestButton("member", person.id, person.name)}</div>
         <div class="person-row"><div class="person-avatar tone-${escapeHtml(person.tone)}">${escapeHtml(person.letter)}</div><div><h2>${escapeHtml(person.name)}</h2><p>${escapeHtml(meta)}</p></div></div>
         <div class="exchange-grid">${item.can_share ? '<div><span>对方做过</span><p>' + escapeHtml(item.can_share) + '</p></div>' : ''}
         ${item.wants ? '<div><span>对方想请教</span><p>' + escapeHtml(item.wants) + '</p></div>' : ''}</div>
@@ -448,6 +448,7 @@ function renderMatches() {
     button.onclick = () => window.PingoTalk.startMatch(match);
   });
   renderMatchCarousel();
+  window.PingoTalk.syncInterestButtons();
 }
 
 function personMeta(row) {
@@ -811,7 +812,7 @@ exploreTab.addEventListener('click', () => setResultsView('explore'));
 document.querySelector('#aboutButton').addEventListener('click', () => {
   openSheet('<img class="brand-dialog-mark" alt="" src="assets/pingo-mascot.webp"><h2 id="sheetTitle">拼个实习怎么玩</h2>' +
     '<p class="community-lead">你刚踩过的一个坑，可能正是另一个人开口想问的事。</p>' +
-    '<p>先看看大家在哪家公司、哪个业务做过什么。对一个人的经历感兴趣，就私信约聊，商量线上聊或喝杯咖啡。也可以点“匹配搭子”，按经历找人。</p>' +
+    '<p>先看看大家在哪家公司、哪个业务做过什么。对一个人的经历感兴趣，就私信约聊，商量线上聊或喝杯咖啡。也可以点“匹配搭子”，按经历找人。收藏和推荐的人都会保存在“我的搭子”。</p>' +
     '<section class="community-pact" aria-labelledby="pactTitle"><h3 id="pactTitle">我们的社区公约</h3><dl>' +
     '<dt>讲你亲手做过的那一段</dt><dd>说说当时卡在哪里、你试了什么。不确定的地方，直接说“不知道”就好。</dd>' +
     '<dt>带走经验，也留下一点经验</dt><dd>像做开源项目一样，把别人能复用的方法写下来。后来试出了新办法，欢迎回来补一句。</dd>' +
