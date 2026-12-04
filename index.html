@@ -18,7 +18,7 @@
     <link rel="icon" href="assets/pingo-mascot.webp" />
     <link rel="stylesheet" href="styles.css?v=20261204.1" />
     <link rel="stylesheet" href="jobs.css?v=20261204.2" />
-    <link rel="stylesheet" href="assets/exchange.css?v=20261204.3" />
+    <link rel="stylesheet" href="assets/exchange.css?v=20261204.4" />
   </head>
   <body>
     <div class="site-shell">
@@ -163,9 +163,10 @@
                   <summary>补充想问的问题（选填）<i class="read-chevron" data-lucide="chevron-down" aria-hidden="true"></i></summary>
                   <label for="askReview">我想请教的问题</label><textarea id="askReview" rows="2" maxlength="2000" placeholder="例如，你第一次做增长实验时怎么选指标？"></textarea>
                 </details>
-                <label class="survey-check" data-page="seek" hidden><input type="checkbox" id="allowPoolAsk">也允许其他已登录成员按经历找到我</label>
+                <label class="survey-check" data-page="seek" hidden><input type="checkbox" id="allowPoolAsk">保存档案后，也允许其他已登录成员按经历找到我</label>
               </div>
               <div class="survey-bottom">
+                <p class="survey-preview-hint" data-page="seek" hidden>先看有没有合适的搭子。答案仅在当前标签页暂存 30 分钟。</p>
                 <label class="survey-check survey-consent" data-page="seek" hidden><input type="checkbox" id="profileContentConsent">同意向匹配成员展示以上资料，内容已脱敏</label>
                 <p class="form-error" id="profileError" role="alert"></p>
                 <div class="survey-controls">
@@ -244,6 +245,15 @@
               </div>
             </div>
           </form>
+        </section>
+
+        <section id="guestMatchView" class="talk-workspace is-hidden" aria-labelledby="guestMatchTitle">
+          <div class="guest-match-result">
+            <span class="match-kicker"><i data-lucide="users-round" aria-hidden="true"></i>匹配搭子</span>
+            <div aria-live="polite" aria-atomic="true"><h1 id="guestMatchTitle" tabindex="-1">正在匹配</h1><p id="guestMatchHint"></p></div>
+            <div id="guestMatchActions" class="guest-match-actions"></div>
+            <p id="guestMatchError" class="form-error" role="alert"></p>
+          </div>
         </section>
 
         <section class="results-view is-hidden" id="resultsView" aria-labelledby="resultsTitle">
@@ -342,7 +352,7 @@
         </div>
         <input id="inviteCode" name="inviteCode" type="hidden" value="" />
         <label class="remember-row" for="rememberMe"><input id="rememberMe" name="remember" type="checkbox" checked />30 天内免登录</label>
-        <label class="remember-row" for="acceptTerms"><input id="acceptTerms" name="accept_terms" type="checkbox" />我已满 18 周岁，并同意用户协议与隐私政策</label>
+        <label class="remember-row" for="acceptTerms"><input id="acceptTerms" name="accept_terms" type="checkbox" /><span id="loginTermsText">我已满 18 周岁，并同意用户协议与隐私政策</span></label>
         <p class="form-error" id="formError" role="alert"></p>
         <button class="primary-button" type="submit" id="loginSubmit"><span id="loginSubmitLabel">发送验证码</span><i data-lucide="arrow-right" aria-hidden="true"></i></button>
         <button type="button" class="text-button auth-browse" id="browseWithoutLogin">继续浏览</button>
@@ -362,9 +372,10 @@
     </dialog>
     <script src="assets/lucide.min.js"></script>
     <script src="assets/project-tags.js?v=20261204.2"></script>
-    <script src="app.js?v=20261204.3"></script>
-    <script src="assets/exchange.js?v=20261204.3"></script>
+    <script src="app.js?v=20261204.4"></script>
+    <script src="assets/exchange.js?v=20261204.4"></script>
     <script src="assets/partners.js?v=20261204.1"></script>
-    <script src="jobs.js?v=20261204.1"></script>
+    <script src="assets/match-preview.js?v=20261204.4"></script>
+    <script src="jobs.js?v=20261204.4"></script>
   </body>
 </html>

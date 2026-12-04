@@ -296,12 +296,14 @@ def test_confirm_intent_explore_direct_invite_and_share_question(browser_app):
     expect(host.locator("#askReview")).to_have_value("想学 SQL 漏斗分析")
     host.get_by_role("button", name="下一步", exact=True).click()
     host.locator("#allowPoolAsk").check()
-    host.locator("#profileContentConsent").check()
     host.locator("#profileSubmit").click()
-    host.get_by_role("button", name="继续浏览", exact=True).click()
+    expect(host.locator("#guestMatchTitle")).to_contain_text("暂时没有")
+    expect(host.locator("#loginDialog")).not_to_be_visible()
+    host.locator("#guestEdit").click()
     expect(host.locator("#allowPoolAsk")).to_be_checked()
     expect(host.locator("#offerReview")).to_have_value("做过增长产品的需求排期")
     host.locator("#profileSubmit").click()
+    host.locator("#guestJoin").click()
     verify_dialog(host, "pool-host@example.com")
     expect(host.locator("#resultsView")).to_be_visible()
 
@@ -454,8 +456,9 @@ def test_match_first_and_two_way_chat(browser_app):
         page.locator("#profileIntro").fill(intro)
         page.locator("#parseProfileIntro").click()
         page.get_by_role("button", name="下一步", exact=True).click()
-        page.locator("#profileContentConsent").check()
         page.locator("#profileSubmit").click()
+        expect(page.locator("#loginDialog")).not_to_be_visible()
+        page.locator("#guestJoin" if page == host else "#guestReveal").click()
         verify_dialog(page,email)
         expect(page.locator("#resultsView")).to_be_visible()
     card=seeker.locator(".exchange-match").first
@@ -624,14 +627,24 @@ def test_picker_needs_no_typing_and_preserves_direction_after_login(browser_app)
     expect(chip("业务对象", "B 端")).to_have_attribute("aria-pressed", "true")
     expect(chip("技能工具", "AI Agent")).to_have_attribute("aria-pressed", "true")
     assert not file_pickers and not writes
-    page.locator("#profileContentConsent").check()
     page.locator("#profileSubmit").click()
+    expect(page.locator("#guestMatchTitle")).to_contain_text("1 位")
+    expect(page.locator("#loginDialog")).not_to_be_visible()
+    expect(page.locator(".exchange-match")).to_have_count(0)
+    assert page.request.get(url+"/api/me").status == 401
+    page.locator("#guestReveal").click()
     expect(page.locator("#loginDialog")).to_be_visible()
     page.locator("#closeLogin").click()
+    expect(page.locator("#guestReveal")).to_be_focused()
+    page.reload()
+    expect(page.locator("#guestMatchTitle")).to_contain_text("1 位")
+    page.locator("#guestEdit").click()
     expect(title).to_have_text("我想找的人")
     expect(chip("业务对象", "B 端")).to_have_attribute("aria-pressed", "true")
     expect(chip("岗位方向", "产品")).to_have_attribute("aria-pressed", "true")
     page.locator("#profileSubmit").click()
+    page.locator("#guestReveal").click()
+    expect(page.locator("#loginTermsText")).to_contain_text("保存脱敏问卷")
     verify_dialog(page, "tag-ui-seeker@example.com")
     card = page.locator(".exchange-match")
     expect(card).to_have_count(1)
@@ -847,3 +860,70 @@ def test_empty_match_returns_to_plaza_and_can_publish_without_retyping(browser_a
     guest.reload()
     expect(guest.locator("#browseFeedback")).to_contain_text("还没有人公开")
     expect(guest.locator(".plaza-card")).to_have_count(0)
+
+
+def test_guest_preview_error_retry_empty_and_navigation_stay_anonymous(browser_app):
+    browser, url, _, expect = browser_app
+    page = browser.new_page(viewport={"width":320,"height":720})
+    calls = []
+    page.on("request", lambda req: calls.append(req.url))
+    rejected = []
+    def once(route):
+        if not rejected:
+            rejected.append(True)
+            route.fulfill(status=503,json={"detail":"稍后再试"})
+        else:
+            route.continue_()
+    page.route("**/api/matches/preview", once)
+    page.goto(url + "/?view=matches")
+    page.get_by_role("button",name="下一步",exact=True).click()
+    page.locator("#onboardProjectTags [data-open]").click()
+    page.locator("#profileSubmit").click()
+    expect(page.locator("#guestMatchError")).to_contain_text("稍后再试")
+    page.get_by_role("button",name="重新匹配",exact=True).click()
+    expect(page.locator("#guestMatchTitle")).to_contain_text("暂时没有")
+    expect(page.locator("#guestReveal")).to_have_count(0)
+    expect(page.locator("#loginDialog")).not_to_be_visible()
+    page.get_by_role("button",name="逛搭子广场",exact=True).click()
+    expect(page.locator("#communityGuestTitle")).to_be_visible()
+    page.locator("#joinCommunity").click()
+    expect(page.locator("#guestMatchTitle")).to_contain_text("暂时没有")
+    page.reload()
+    expect(page.locator("#guestMatchTitle")).to_contain_text("暂时没有")
+    assert not any('/api/auth/' in u or '/api/me/onboard' in u or '/api/matches/claim' in u for u in calls)
+    page.evaluate("""() => {const k='pingo.match-draft.v1',s=JSON.parse(sessionStorage.getItem(k));
+                         s.until=Date.now()-1;sessionStorage.setItem(k,JSON.stringify(s));}""")
+    page.reload()
+    expect(page.locator("#profileTitle")).to_have_text("我做过的项目")
+    assert page.evaluate("sessionStorage.getItem('pingo.match-draft.v1')") is None
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+
+
+def test_reveal_existing_account_requires_a_decision_and_candidate_rechecks(browser_app):
+    browser,url,db,expect=browser_app
+    owner, visitor = browser.new_page(), browser.new_page()
+    for endpoint,data in [("enter",{"email":"oldprofile@example.com","accept_terms":True}),
+                          ("verify",{"email":"oldprofile@example.com","code":"123456"})]:
+        assert owner.request.post(url+'/api/auth/'+endpoint,data=data).ok
+    assert owner.request.post(url+'/api/me/onboard',data={"tags":["产品"],"content_confirmed":True}).ok
+    with db.connect() as conn:
+        peer = conn.execute("""INSERT INTO users(name,email,referral_code,tags,experience)
+             VALUES('私密昵称','mentor-match@example.com','mentor-match','["SQL"]','只有匹配后能看到的经历')""").lastrowid
+    visitor.goto(url+'/?view=matches')
+    visitor.get_by_role("button",name="下一步",exact=True).click()
+    visitor.locator('#onboardProjectTags [data-tag=SQL]').click()
+    with visitor.expect_response(lambda r: r.url.endswith('/api/matches/preview')) as result:
+        visitor.locator('#profileSubmit').click()
+    assert result.value.json() == {"count":1}
+    expect(visitor.locator("body")).not_to_contain_text("私密昵称")
+    expect(visitor.locator("body")).not_to_contain_text("只有匹配后能看到的经历")
+    visitor.locator('#guestReveal').click()
+    verify_dialog(visitor,'oldprofile@example.com')
+    expect(visitor.locator('#guestMatchTitle')).to_contain_text("账号已有匹配档案")
+    assert visitor.request.get(url+'/api/me').json()['user']['tags']==['产品']
+    with db.connect() as conn:
+        conn.execute("UPDATE users SET ask_scope='off' WHERE id=?",(peer,))
+    visitor.locator('#guestReplace').click()
+    expect(visitor.locator('#guestMatchTitle')).to_contain_text('有变化')
+    assert visitor.request.get(url+'/api/me').json()['user']['tags']==['产品']
+    expect(visitor.locator('body')).not_to_contain_text("私密昵称")

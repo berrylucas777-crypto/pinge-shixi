@@ -13,10 +13,10 @@
   let sharedKey = new URLSearchParams(location.search).get('ask');
   let inboxFilter = 'all', suggested = [], lastInboxPaint = '', inboxVersion = null, mineSequence = 0;
 
-  function withAccount(hint, next, onCancel) {
+  function withAccount(hint, next, onCancel, surveyConsent) {
     if (me?.user) return next();
     pending = {next, onCancel};
-    showLogin(hint);
+    showLogin(hint, surveyConsent);
   }
 
   async function run(button, operation) {

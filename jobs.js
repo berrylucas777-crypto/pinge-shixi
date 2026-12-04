@@ -379,6 +379,8 @@
       } else if (next === 'talks') {
         document.querySelector('#talksView').classList.remove('is-hidden');
         await window.PingoTalk.inbox();
+      } else if (window.PingoMatchPreview.has()) {
+        requestedMatch = false; await window.PingoMatchPreview.open();
       } else if (!me?.user?.profile_complete) {
         showProfile();
       } else {
@@ -449,6 +451,7 @@
   document.querySelectorAll('[data-stage]').forEach(b=>b.onclick=()=>{stage=b.dataset.stage;document.querySelectorAll('[data-stage]').forEach(el=>el.classList.toggle('is-active',el===b));render();});
   window.PingoJobs = {navigate, hide, authChanged, loginCancelled, firstView, community: () => ['community','matches'].includes(destination),
     signedOut: () => {
+      window.PingoMatchPreview.clear();
       personal = []; pendingAction = null; pendingExperience = null;
       experienceDrafts.clear(); window.PingoTalk.reset(); navigate('community');
     }};

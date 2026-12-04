@@ -389,3 +389,11 @@ details[open] > summary > .read-chevron, .public-note[open] summary > svg { tran
   .plaza-card-foot { padding:8px 10px; }.plaza-tags > span { padding:2px 5px; }
   .plaza-resources { margin-top:12px; }
 }
+
+#profileForm[data-audience=guest] .survey-consent, #profileForm:not([data-audience=guest]) .survey-preview-hint { display:none; }
+.survey-preview-hint { margin:0; color:#526875; font-size:12px; line-height:1.55; }
+.guest-match-result { max-width:640px; margin:16px auto; padding:clamp(18px,4vw,32px); border:1px solid #d6e0e5; border-radius:16px; background:white; }
+.guest-match-result h1 { margin:12px 0 6px; font-size:clamp(23px,3vw,30px); line-height:1.35; }
+#guestMatchHint { margin:0; font-size:14px; line-height:1.65; color:#4e6672; }
+.guest-match-actions { display:flex; align-items:center; flex-wrap:wrap; gap:6px 16px; margin-top:16px; }
+#guestMatchError:empty { display:none; }

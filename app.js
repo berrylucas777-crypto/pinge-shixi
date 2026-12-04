@@ -134,6 +134,7 @@ function hideAllViews() {
   profileView.classList.add('is-hidden');
   archiveView.classList.add('is-hidden');
   resultsView.classList.add('is-hidden');
+  document.querySelector('#guestMatchView').classList.add('is-hidden');
 }
 
 function updateLoginControls() {
@@ -151,9 +152,14 @@ function updateLoginControls() {
 }
 
 let loginPurpose = '验证邮箱后继续。';
-function showLogin(purpose = '验证邮箱后继续。') {
+let loginSurveyConsent = null;
+function showLogin(purpose = '验证邮箱后继续。', surveyConsent = null) {
   if (loginDialog.open) return;
   loginPurpose = purpose;
+  const terms = document.querySelector('#loginTermsText');
+  if (surveyConsent || loginSurveyConsent) document.querySelector('#acceptTerms').checked = false;
+  loginSurveyConsent = surveyConsent;
+  terms.textContent = '我已满 18 周岁，并同意用户协议与隐私政策' + (surveyConsent ? '。' + surveyConsent.label : '');
   if (!awaitingCode) document.querySelector('#loginHint').textContent = loginPurpose;
   if (!infoSheet.classList.contains('is-hidden')) closeSheet();
   loginTrigger = document.activeElement;
@@ -176,6 +182,10 @@ function closeLogin(completed = false) {
   if (!loginDialog.open) return;
   clearInterval(loginTimer);
   loginDialog.close();
+  if (loginSurveyConsent) {
+    loginSurveyConsent = null; document.querySelector('#acceptTerms').checked = false;
+    document.querySelector('#loginTermsText').textContent = '我已满 18 周岁，并同意用户协议与隐私政策';
+  }
   document.body.style.overflow = loginScrollLock.body;
   document.querySelector('.site-shell').style.overflow = loginScrollLock.shell;
   if (!completed) {
@@ -240,6 +250,7 @@ function setResultsView(view) {
 }
 
 function fillProfileForm() {
+  profileForm.dataset.audience = !me?.user || window.PingoMatchPreview?.has() ? 'guest' : 'member';
   const user = me?.user || {};
   const question = window.PingoTalk.currentQuestion();
   const owner = user.id ?? null;
@@ -651,7 +662,10 @@ loginForm.addEventListener('submit', async event => {
       method: 'POST',
       body: JSON.stringify({email: emailInput.value.trim(), code: otpInput.value.trim(), remember: document.querySelector('#rememberMe').checked}),
     });
-    if (revision === loginRevision) await enterApp(data);
+    if (revision === loginRevision) {
+      if (loginDialog.open && document.querySelector('#acceptTerms').checked) loginSurveyConsent?.accept();
+      await enterApp(data);
+    }
   } catch (error) {
     if (revision === loginRevision) {
       formError.textContent = error.message;
@@ -738,37 +752,19 @@ profileForm.addEventListener('submit', async event => {
       profileError.textContent = '选一个标签、选“都可以”，或补充一句经历或问题。';
       return;
     }
+    if (!me?.user || window.PingoMatchPreview.has()) {
+      await window.PingoMatchPreview.start(draft, {notes:document.querySelector('#profileNotes').open,
+        question:document.querySelector('#profileQuestionNotes').open, offsets:onboardingTags.scrollPositions()});
+      return;
+    }
     if (!draft.content_confirmed) {
       profileError.textContent = '请先确认这份资料的展示范围。';
       document.querySelector('#profileContentConsent').focus();
       return;
     }
-    const guestDraft = !me?.user;
-    const notesOpen = document.querySelector('#profileNotes').open;
-    const questionOpen = document.querySelector('#profileQuestionNotes').open;
-    const positions = onboardingTags.scrollPositions();
-    const restore = () => {
-      showProfile();
-      profileForm.profileIntro.value = intro;
-      document.querySelector('#offerReview').value = draft.experience;
-      document.querySelector('#askReview').value = draft.looking_for;
-      const hasNotes = Boolean(draft.experience || draft.looking_for);
-      document.querySelector('#introStep').classList.toggle('is-hidden', hasNotes);
-      document.querySelector('#intentReview').classList.toggle('is-hidden', !hasNotes);
-      document.querySelector('#profileNotes').open = notesOpen;
-      document.querySelector('#profileQuestionNotes').open = questionOpen;
-      document.querySelector('#allowPoolAsk').checked = draft.ask_scope === 'pool';
-      document.querySelector('#profileContentConsent').checked = draft.content_confirmed;
-      onboardingTags.set(draft, 'seek', positions);
-    };
-    await window.PingoTalk.withAccount('验证邮箱后保存你的选择，并按项目经历匹配搭子。', async () => {
-      if (guestDraft && me.user.profile_complete) {
-        restore(); profileError.textContent = '账号已有档案，再次确认会用当前选择更新匹配。'; return;
-      }
-      me = await api('/api/me/onboard', {method:'POST',body:JSON.stringify(draft)});
-      formOwner = undefined;
-      await window.PingoJobs.navigate('matches',true);
-    }, restore);
+    me = await api('/api/me/onboard', {method:'POST',body:JSON.stringify(draft)});
+    formOwner = undefined;
+    await window.PingoJobs.navigate('matches',true);
   } catch (error) { profileError.textContent = error.message; }
   finally { submit.disabled = false; }
 });
@@ -817,7 +813,7 @@ exploreTab.addEventListener('click', () => setResultsView('explore'));
 document.querySelector('#aboutButton').addEventListener('click', () => {
   openSheet('<img class="brand-dialog-mark" alt="" src="assets/pingo-mascot.webp"><h2 id="sheetTitle">拼个实习怎么玩</h2>' +
     '<p>先逛搭子广场，看看大家愿意聊的项目。想按自己的方向找人，可以点“匹配搭子”，选做过和想了解的项目标签。</p>' +
-    '<p>从经验卡、推荐卡或具体岗位发出邀请。对方同意后，在“我的搭子”一对一聊天，也可以只回复一次。</p>' +
+    '<p>问卷填完就能看有没有匹配，查看匹配搭子的资料时再登录。你也可以从广场或具体岗位发出邀请。对方同意后，在“我的搭子”一对一聊天，也可以只回复一次。</p>' +
     '<button id="closeBrandInfo" class="primary-button">回去逛逛</button>');
   document.querySelector('#closeBrandInfo').onclick = closeSheet;
 });

@@ -15,7 +15,7 @@ from collections import defaultdict, deque
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Literal, Optional
+from typing import Annotated, Literal, Optional
 from urllib.parse import urlparse
 from zoneinfo import ZoneInfo
 
@@ -193,15 +193,23 @@ class VerifyBody(BaseModel):
     remember: bool = True
 
 
+SurveyTag = Annotated[str, Field(max_length=64)]
+
+
 class OnboardBody(BaseModel):
-    tags: Optional[list[str]] = Field(default=None, max_length=project_tags.MAX_TAGS)
-    learn_tags: Optional[list[str]] = Field(default=None, max_length=project_tags.MAX_TAGS)
+    tags: Optional[list[SurveyTag]] = Field(default=None, max_length=project_tags.MAX_TAGS)
+    learn_tags: Optional[list[SurveyTag]] = Field(default=None, max_length=project_tags.MAX_TAGS)
     target_mode: Optional[Literal["topics", "tags", "open"]] = None
     experience: str = Field(default="", max_length=2000)
     looking_for: str = Field(default="", max_length=2000)
     ask_scope: Literal["matches", "pool", "off"] = "matches"
     intro: str = Field(default="", max_length=3000)
     content_confirmed: bool = False
+
+
+class ClaimSurvey(OnboardBody):
+    action: Literal["view", "join"] = "view"
+    replace_existing: bool = False
 
 
 class IntroBody(BaseModel):
@@ -665,13 +673,17 @@ def _store_matches(user: dict, period: str) -> list[dict]:
     candidates = [person for person in list_candidates(user["id"], include_questions=True) if person.get("ask_scope") != "off"]
     scored = rank_matches(user, candidates, prefer)
     with connect() as conn:
-        conn.execute("DELETE FROM matches WHERE user_id=?", (user["id"],))
-        for rank, item in enumerate(scored[:5], 1):
-            conn.execute(
-                "INSERT INTO matches(user_id,rank,candidate_id,score,reason,can_share,wants,shared_tags,period) VALUES(?,?,?,?,?,?,?,?,?)",
-                (user["id"], rank, item["candidate_id"], item["score"], item["reason"], item["can_share"], item["wants"], json.dumps(item["shared_tags"], ensure_ascii=False), period),
-            )
-        return [dict(row) for row in conn.execute("SELECT * FROM matches WHERE user_id=? ORDER BY rank", (user["id"],))]
+        return _write_matches(conn, user["id"], period, scored)
+
+
+def _write_matches(conn, uid, period, scored):
+    conn.execute("DELETE FROM matches WHERE user_id=?", (uid,))
+    for rank, item in enumerate(scored[:5], 1):
+        conn.execute(
+            "INSERT INTO matches(user_id,rank,candidate_id,score,reason,can_share,wants,shared_tags,period) VALUES(?,?,?,?,?,?,?,?,?)",
+            (uid, rank, item["candidate_id"], item["score"], item["reason"], item["can_share"], item["wants"], json.dumps(item["shared_tags"], ensure_ascii=False), period),
+        )
+    return [dict(row) for row in conn.execute("SELECT * FROM matches WHERE user_id=? ORDER BY rank", (uid,))]
 
 
 def settle_due_round() -> None:
@@ -1039,7 +1051,7 @@ def me(user: dict = Depends(current_user)):
     return serialize_me(user)
 
 
-def _save_profile(user_id: int, values: dict) -> dict:
+def _profile_fields(values):
     tags = _clean_tags(values.get("tags") or [])
     learn_tags = _clean_tags(values.get("learn_tags") or [])
     experience = (values.get("experience") or values.get("skills") or "").strip()
@@ -1051,30 +1063,36 @@ def _save_profile(user_id: int, values: dict) -> dict:
         raise HTTPException(422, "“都可以”和具体的对方标签只能选一种")
     if max(len(experience), len(looking_for)) < 2 and not (tags or learn_tags or mode == "open"):
         raise HTTPException(400, "选一个项目标签、选“都可以”，或补充一句经历或问题")
+    return tags, learn_tags, experience, looking_for, mode
+
+
+def _write_profile(conn, user_id, values):
+    tags, learn_tags, experience, looking_for, mode = _profile_fields(values)
+    conn.execute(
+        """
+        UPDATE users SET name=?,school=?,grade=?,city=?,major=?,role=?,skills=?,wants=?,tags=?,learn_tags=?,target_mode=?,intro=?,
+          experience=?,looking_for=?,prefer_same_city=?,ask_scope=COALESCE(?,ask_scope),letter=?,updated_at=datetime('now') WHERE id=?
+        """,
+        (
+            values.get("name", "").strip() or "同学", values.get("school", "").strip(), values.get("grade", "").strip(),
+            values.get("city", "").strip(), values.get("major", "").strip(), values.get("role", "").strip(),
+            experience, looking_for,
+            json.dumps(tags, ensure_ascii=False), json.dumps(learn_tags, ensure_ascii=False), mode, values.get("intro", "").strip(),
+            experience, looking_for, int(values.get("prefer_same_city", True)), values.get("ask_scope"),
+            (values.get("name", "").strip() or "同")[:1].upper(), user_id,
+        ),
+    )
+
+
+def _save_profile(user_id: int, values: dict) -> dict:
     with connect() as conn:
-        conn.execute(
-            """
-            UPDATE users SET name=?,school=?,grade=?,city=?,major=?,role=?,skills=?,wants=?,tags=?,learn_tags=?,target_mode=?,intro=?,
-              experience=?,looking_for=?,prefer_same_city=?,ask_scope=COALESCE(?,ask_scope),letter=?,updated_at=datetime('now') WHERE id=?
-            """,
-            (
-                values.get("name", "").strip() or "同学", values.get("school", "").strip(), values.get("grade", "").strip(),
-                values.get("city", "").strip(), values.get("major", "").strip(), values.get("role", "").strip(),
-                experience, looking_for,
-                json.dumps(tags, ensure_ascii=False), json.dumps(learn_tags, ensure_ascii=False), mode, values.get("intro", "").strip(),
-                experience, looking_for, int(values.get("prefer_same_city", True)), values.get("ask_scope"),
-                (values.get("name", "").strip() or "同")[:1].upper(), user_id,
-            ),
-        )
+        _write_profile(conn, user_id, values)
     updated = get_user(user_id)
     recompute_matches(updated, force=True)
     return updated
 
 
-@app.post("/api/me/onboard")
-def onboard(body: OnboardBody, user: dict = Depends(current_user)):
-    if not body.content_confirmed:
-        raise HTTPException(400, "请确认内容已脱敏且不包含第三方隐私或商业秘密")
+def _survey_values(body, user):
     values = dict(user)
     experience, looking_for = body.experience.strip(), body.looking_for.strip()
     if experience == looking_for == body.intro.strip() and body.intro:
@@ -1084,6 +1102,83 @@ def onboard(body: OnboardBody, user: dict = Depends(current_user)):
                   tags=body.tags if body.tags is not None else infer_tags(experience),
                   learn_tags=body.learn_tags if body.learn_tags is not None else ([] if body.target_mode == "open" else infer_tags(looking_for)),
                   target_mode=body.target_mode or ("tags" if body.learn_tags and not looking_for else "topics"))
+    return values
+
+
+def _instant_slate(conn, viewer):
+    # Use local directional evidence for both steps. Previewing does not run a
+    # scheduled round, modify the pool or send a guest's draft to a reranker.
+    rows = conn.execute(f"""SELECT id,experience,looking_for,tags,learn_tags,target_mode,skills,wants,city
+        FROM users WHERE id!=? AND name!='' AND {project_tags.PROFILE_SQL}
+        AND is_seed=0 AND email NOT LIKE '%@pingo.local' AND {_pool_active_clause()}
+        AND ask_scope!='off' ORDER BY id""", (viewer.get("id",0),))
+    eligible, ranked = 0, []
+    for row in rows:
+        eligible += 1
+        score = score_pair(viewer, dict(row))
+        if score["relevant"]:
+            ranked.append(score)
+    if eligible + 1 < _pool_min():
+        return []
+    ranked.sort(key=lambda item: -item["score"])
+    return ranked[:5]
+
+
+@app.post("/api/matches/preview")
+def preview_matches(body: OnboardBody, request: Request):
+    _rate_limit("preview:" + (request.client.host if request.client else "unknown"), 30, 600)
+    values = _survey_values(body, {})
+    tags, learn, _, _, _ = _profile_fields(values)
+    with connect() as conn:
+        token = _session_token(request, request.headers.get("authorization"))
+        if token:
+            session = conn.execute("SELECT user_id FROM sessions WHERE token=? AND (expires_at=0 OR expires_at>?)",
+                                   (token, time.time())).fetchone()
+            if session:
+                values["id"] = session["user_id"]
+        slate = _instant_slate(conn, {**values, "tags": tags, "learn_tags": learn})
+    # No identifiers, individual traits or free text cross the guest boundary.
+    return {"count": len(slate)}
+
+
+@app.post("/api/matches/claim")
+def claim_matches(body: ClaimSurvey, user: dict = Depends(current_user)):
+    if not body.content_confirmed:
+        raise HTTPException(400, "请先确认本次问卷的展示范围")
+    _rate_limit("claim:" + str(user["id"]), 15, 600)
+    settle_due_round()
+    uid = user["id"]
+    with connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        owner = _user_dict(conn.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone())
+        if not owner:
+            raise HTTPException(401, "请重新登录")
+        if owner.get("pool_status") == "paused":
+            return {"state": "paused"}
+        values = _survey_values(body, owner)
+        tags, learn, experience, question, mode = _profile_fields(values)
+        same = (set(tags) == set(owner["tags"]) and set(learn) == set(owner["learn_tags"])
+                and (experience, question, mode, body.ask_scope) ==
+                (owner["experience"], owner["looking_for"], owner["target_mode"], owner["ask_scope"]))
+        slate = _instant_slate(conn, {**values, "tags": tags, "learn_tags": learn})
+        if not slate and body.action == "view":
+            return {"state": "empty"}
+        if owner["profile_complete"] and not same and not body.replace_existing:
+            return {"state": "existing"}
+        if not same or not owner["profile_complete"]:
+            _write_profile(conn, uid, values)
+        conn.execute("UPDATE users SET content_confirmed_at=datetime('now') WHERE id=?", (uid,))
+        slot = _latest_due_slot()
+        period = _slot_period(slot) if slot and owner["last_round_period"] == _slot_period(slot) else "early-" + _now().strftime("%Y-%m-%d-%H%M")
+        _write_matches(conn, uid, period, slate)
+    return {"state": "saved", "me": serialize_me(get_user(uid))}
+
+
+@app.post("/api/me/onboard")
+def onboard(body: OnboardBody, user: dict = Depends(current_user)):
+    if not body.content_confirmed:
+        raise HTTPException(400, "请确认内容已脱敏且不包含第三方隐私或商业秘密")
+    values = _survey_values(body, user)
     updated = _save_profile(user["id"], values)
     with connect() as conn:
         conn.execute("UPDATE users SET content_confirmed_at=datetime('now') WHERE id=?", (user["id"],))
