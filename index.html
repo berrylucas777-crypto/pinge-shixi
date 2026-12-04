@@ -18,7 +18,7 @@
     <link rel="icon" href="assets/pingo-mascot.webp" />
     <link rel="stylesheet" href="styles.css?v=20261204.1" />
     <link rel="stylesheet" href="jobs.css?v=20261204.2" />
-    <link rel="stylesheet" href="assets/exchange.css?v=20261204.2" />
+    <link rel="stylesheet" href="assets/exchange.css?v=20261204.3" />
   </head>
   <body>
     <div class="site-shell">
@@ -73,59 +73,55 @@
         </section>
         <section id="communityGuest" class="talk-workspace" aria-labelledby="communityGuestTitle">
           <div id="sharedQuestion"></div>
-          <div class="match-entry">
-            <div class="match-prompt"><span class="match-kicker"><i data-lucide="users-round" aria-hidden="true"></i> 一对一经验交流</span>
-              <h1 id="communityGuestTitle">匹配一个聊得上的搭子</h1>
-              <p id="matchPrompt">选几个项目标签，找到可以交流经验的人。</p>
+          <div class="match-entry plaza-intro">
+            <div class="match-prompt"><span class="match-kicker"><i data-lucide="users-round" aria-hidden="true"></i>一对一经验交流</span>
+              <h1 id="communityGuestTitle" tabindex="-1">搭子广场</h1>
+              <p id="matchPrompt">先逛项目经历，也可以按标签匹配。</p>
             </div>
             <button id="joinCommunity" type="button" class="match-start">匹配搭子 <i data-lucide="arrow-right" aria-hidden="true"></i></button>
           </div>
-          <div class="browse-heading"><h2>按话题找人</h2><button id="offerTopic" type="button" class="talk-link"><i data-lucide="square-pen" aria-hidden="true"></i>分享我的经验</button></div>
           <form id="findPeopleForm" class="browse-search" role="search">
             <i data-lucide="search" aria-hidden="true"></i>
-            <input id="talkQuestion" type="search" maxlength="600" aria-label="搜索经历或想问的问题" placeholder="搜项目、技能，或一个想问的问题" autocomplete="off">
+            <input id="talkQuestion" type="search" maxlength="600" aria-label="搜索经历或想问的问题" placeholder="搜项目、技能，或想问的问题" autocomplete="off">
             <button type="submit">搜索</button>
           </form>
           <div id="questionJob"></div>
-          <div class="browse-nav">
-            <div class="browse-filters" id="browseFilters" role="group" aria-label="浏览内容">
-              <button type="button" data-feed="all" aria-pressed="true">全部</button>
-              <button type="button" data-feed="people" aria-pressed="false">开放话题</button>
-              <button type="button" data-feed="notes" aria-pressed="false">岗位自述</button>
-              <button type="button" data-feed="guides" aria-pressed="false">提问指南</button>
-            </div>
-          </div>
-          <div class="browse-layout"><div class="browse-stream">
-          <div id="browseFeedback" role="status" aria-live="polite"></div>
-          <section id="peopleSection" class="feed-section is-hidden" aria-labelledby="topicTitle">
-            <h2 id="topicTitle">开放话题</h2><div id="topicResults"></div>
-          </section>
-          <section id="notesSection" class="feed-section is-hidden" aria-labelledby="notesTitle">
-            <h2 id="notesTitle">岗位自述</h2><div id="publicNotes" class="note-list"></div>
-          </section>
-          <section id="guidesSection" class="feed-section" aria-labelledby="guidesTitle">
-            <h2 id="guidesTitle">提问指南</h2>
-            <div class="guide-list">
-              <details class="guide-card" data-keywords="产品 需求 评审 排期 日常 JD 实习">
-                <summary><span class="guide-mark guide-product"><i data-lucide="messages-square"></i></span><span class="guide-copy"><small>产品实习</small><strong>JD 写着“参与需求评审”，进去每天做什么？</strong></span><i class="read-chevron" data-lucide="chevron-down"></i></summary>
-                <div class="guide-body"><p>让对方挑最近一次评审，按会前、会上、会后讲一遍。听听实习生准备了什么材料、在哪一步能提意见，以及散会后谁来改方案。</p><blockquote>上一次需求评审，你亲手交付了什么？哪一步需要别人拍板？</blockquote><button type="button" class="talk-link" data-use-guide>用这个问题找人</button></div>
-              </details>
-              <details class="guide-card" data-keywords="转方向 增长 数据 SQL 分析 运营 留存">
-                <summary><span class="guide-mark guide-growth"><i data-lucide="chart-no-axes-combined"></i></span><span class="guide-copy"><small>数据转增长</small><strong>会写 SQL，离做一次增长实验还差哪一步？</strong></span><i class="read-chevron" data-lucide="chevron-down"></i></summary>
-                <div class="guide-body"><p>带上自己做过的一次留存分析，请对方回忆一个从数据发现问题、再验证改动的项目。把两段经历对照，就能分清哪些事你已经会做，哪些值得补。</p><blockquote>你最近一次从留存数据出发做实验，是怎样选指标、决定改什么的？</blockquote><button type="button" class="talk-link" data-use-guide>用这个问题找人</button></div>
-              </details>
-              <details class="guide-card" data-keywords="开发 工程 代码 评审 软件 技术 导师">
-                <summary><span class="guide-mark guide-dev"><i data-lucide="git-pull-request"></i></span><span class="guide-copy"><small>开发实习</small><strong>第一次改线上代码，实习生能独立做到哪一步？</strong></span><i class="read-chevron" data-lucide="chevron-down"></i></summary>
-                <div class="guide-body"><p>请对方挑一个已经上线的小改动，从接到任务讲到合并代码。听听谁拆任务、谁看测试，以及遇到意见不一致时实习生能做什么。</p><blockquote>你第一次把改动上线时，哪些决定是自己做的，导师在哪一步介入？</blockquote><button type="button" class="talk-link" data-use-guide>用这个问题找人</button></div>
-              </details>
-            </div>
-          </section>
           <div id="questionTools"></div>
-          </div>
-          <section id="jobSpotlight" class="feed-section is-hidden" aria-labelledby="spotlightTitle">
-            <div class="feed-heading"><h2 id="spotlightTitle">从字节公开岗位聊起</h2><a class="talk-link" href="/?view=discover">全部岗位 <i data-lucide="chevron-right"></i></a></div>
-            <div id="spotlightJobs"></div>
+          <section id="peopleSection" aria-labelledby="topicTitle">
+            <div class="browse-heading plaza-heading">
+              <h2 id="topicTitle" tabindex="-1">大家愿意聊的经验</h2>
+              <button id="offerTopic" type="button" class="talk-link" aria-haspopup="dialog"><i data-lucide="square-pen" aria-hidden="true"></i><span id="offerLabel">分享我的经验</span></button>
+            </div>
+            <div id="browseFeedback" role="status" aria-live="polite"></div>
+            <div id="topicResults" class="plaza-grid" aria-busy="true"></div>
+            <div class="plaza-pager" id="plazaPager" hidden><button type="button" id="plazaMore" class="talk-link">查看更多搭子</button></div>
           </section>
+          <div class="plaza-resources">
+            <details id="guidesSection" class="plaza-disclosure">
+              <summary><i data-lucide="book-open" aria-hidden="true"></i>提问指南<i class="read-chevron" data-lucide="chevron-down" aria-hidden="true"></i></summary>
+              <div class="guide-list">
+                <details class="guide-card" data-keywords="产品 需求 评审 排期 日常 JD 实习">
+                  <summary><span class="guide-mark guide-product"><i data-lucide="messages-square"></i></span><span class="guide-copy"><small>产品实习</small><strong>JD 写着“参与需求评审”，进去每天做什么？</strong></span><i class="read-chevron" data-lucide="chevron-down"></i></summary>
+                  <div class="guide-body"><p>让对方挑最近一次评审，按会前、会上、会后讲一遍。听听实习生准备了什么材料、在哪一步能提意见，以及散会后谁来改方案。</p><blockquote>上一次需求评审，你亲手交付了什么？哪一步需要别人拍板？</blockquote><button type="button" class="talk-link" data-use-guide>用这个问题找人</button></div>
+                </details>
+                <details class="guide-card" data-keywords="转方向 增长 数据 SQL 分析 运营 留存">
+                  <summary><span class="guide-mark guide-growth"><i data-lucide="chart-no-axes-combined"></i></span><span class="guide-copy"><small>数据转增长</small><strong>会写 SQL，离做一次增长实验还差哪一步？</strong></span><i class="read-chevron" data-lucide="chevron-down"></i></summary>
+                  <div class="guide-body"><p>带上自己做过的一次留存分析，请对方回忆一个从数据发现问题、再验证改动的项目。把两段经历对照，就能分清哪些事你已经会做，哪些值得补。</p><blockquote>你最近一次从留存数据出发做实验，是怎样选指标、决定改什么的？</blockquote><button type="button" class="talk-link" data-use-guide>用这个问题找人</button></div>
+                </details>
+                <details class="guide-card" data-keywords="开发 工程 代码 评审 软件 技术 导师">
+                  <summary><span class="guide-mark guide-dev"><i data-lucide="git-pull-request"></i></span><span class="guide-copy"><small>开发实习</small><strong>第一次改线上代码，实习生能独立做到哪一步？</strong></span><i class="read-chevron" data-lucide="chevron-down"></i></summary>
+                  <div class="guide-body"><p>请对方挑一个已经上线的小改动，从接到任务讲到合并代码。听听谁拆任务、谁看测试，以及遇到意见不一致时实习生能做什么。</p><blockquote>你第一次把改动上线时，哪些决定是自己做的，导师在哪一步介入？</blockquote><button type="button" class="talk-link" data-use-guide>用这个问题找人</button></div>
+                </details>
+              </div>
+            </details>
+            <details id="jobSpotlight" class="plaza-disclosure">
+              <summary><i data-lucide="briefcase-business" aria-hidden="true"></i>从公开岗位聊起<i class="read-chevron" data-lucide="chevron-down" aria-hidden="true"></i></summary>
+              <div class="plaza-reading"><div id="spotlightJobs"></div><a class="talk-link" href="/?view=discover">浏览字节全部公开岗位 <i data-lucide="arrow-up-right" aria-hidden="true"></i></a></div>
+            </details>
+            <details id="notesSection" class="plaza-disclosure">
+              <summary><i data-lucide="notebook-pen" aria-hidden="true"></i>岗位自述<i class="read-chevron" data-lucide="chevron-down" aria-hidden="true"></i></summary>
+              <div id="publicNotes" class="note-list"></div>
+            </details>
           </div>
         </section>
 
@@ -366,8 +362,8 @@
     </dialog>
     <script src="assets/lucide.min.js"></script>
     <script src="assets/project-tags.js?v=20261204.2"></script>
-    <script src="app.js?v=20261204.1"></script>
-    <script src="assets/exchange.js?v=20261204.1"></script>
+    <script src="app.js?v=20261204.3"></script>
+    <script src="assets/exchange.js?v=20261204.3"></script>
     <script src="assets/partners.js?v=20261204.1"></script>
     <script src="jobs.js?v=20261204.1"></script>
   </body>

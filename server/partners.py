@@ -1,11 +1,11 @@
 """Job-scoped opt-in discovery and participant-only conversation history."""
-import hashlib
 import re
 from typing import Literal, Optional
 
 from fastapi import Depends, Header, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
+from . import plaza
 from .db import connect
 from .intent import topic_overlap
 from .project_tags import tag_list
@@ -20,8 +20,7 @@ def display_name(row):
     # Both the full email local part and the old 20-character default are private.
     if name and name != "同学" and "@" not in name and name.casefold() not in {local, local[:20]}:
         return name
-    suffix = hashlib.blake2s(str(row["id"]).encode(), digest_size=3).hexdigest().upper()
-    return "搭子 " + suffix
+    return plaza.anonymous_name(row["id"])
 
 
 class Signal(BaseModel):
@@ -130,6 +129,18 @@ def mount(router, current_user, rate_limit, entry):
             if exc.status_code != 401:
                 raise
             return None
+
+    @router.get("/plaza")
+    def plaza_people(q: str = Query(default="", max_length=600),
+                     before: Optional[int] = Query(default=None, ge=1, le=9223372036854775807),
+                     limit: int = Query(default=12, ge=1, le=36),
+                     job_id: Optional[str] = Query(default=None, max_length=200), user=Depends(optional_user)):
+        with connect() as conn:
+            title = context_job(conn, job_id)["title"] if job_id else ""
+            # A card reached from a saved job question must also accept that job's invitation.
+            accepts_job = (lambda topic, evidence: experience_score(title, topic)[0] or
+                           experience_score(title, evidence)[0]) if title else None
+            return plaza.browse(conn, user["id"] if user else 0, display_name, before, limit, q.strip(), accepts_job)
 
     @router.get("/jobs/{job_id}/people")
     def candidates(job_id: str, purpose: Purpose = "consult", user=Depends(optional_user)):

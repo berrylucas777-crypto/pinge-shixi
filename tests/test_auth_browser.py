@@ -64,6 +64,8 @@ def test_browse_cancel_verify_and_resume_saved_job(browser_app, width):
     expect(page.locator("#jobLogin")).not_to_be_visible()
     brand = page.locator("#aboutButton").bounding_box()
     assert brand["width"] > 1.8 * brand["height"]
+    expect(page.locator(".guide-card summary").first).not_to_be_visible()
+    page.locator("#guidesSection > summary").click()
     page.locator(".guide-card summary").first.click()
     expect(page.locator(".guide-card blockquote").first).to_be_visible()
     page.locator("#aboutButton").click()
@@ -71,8 +73,8 @@ def test_browse_cancel_verify_and_resume_saved_job(browser_app, width):
     page.keyboard.press("Escape")
     expect(page.locator(".guide-card blockquote").first).to_be_visible()
     expect(page.locator("#aboutButton")).to_be_focused()
-    page.get_by_role("button", name="岗位自述", exact=True).click()
-    expect(page.locator("#browseFeedback")).to_contain_text("暂时没有已公开")
+    page.locator("#notesSection > summary").click()
+    expect(page.locator("#publicNotes")).to_contain_text("暂时没有已公开")
     page.get_by_role("button", name="匹配搭子", exact=True).click()
     expect(page.locator("#profileView")).to_be_visible()
     expect(page.locator("#loginDialog")).not_to_be_visible()
@@ -349,7 +351,11 @@ def test_public_reading_loads_independently_of_session(browser_app):
     page.route("**/api/me", lambda route: held.append(route))
     page.route("**/api/config", lambda route: held.append(route))
     page.goto(url)
+    expect(page.locator(".spotlight-job")).to_have_count(0)
+    page.locator("#jobSpotlight > summary").click()
     expect(page.locator(".spotlight-job")).to_have_count(2)
+    expect(page.locator(".guide-card summary").first).not_to_be_visible()
+    page.locator("#guidesSection > summary").click()
     page.locator(".guide-card summary").first.click()
     expect(page.locator(".guide-card blockquote").first).to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -386,7 +392,7 @@ def test_guest_writes_experience_then_reads_and_reports_published_note(browser_a
         assert conn.execute("SELECT count(*) FROM job_experiences").fetchone()[0] == 1
         conn.execute("UPDATE job_experiences SET status='published'")
     reader.goto(url)
-    reader.get_by_role("button", name="岗位自述", exact=True).click()
+    reader.locator("#notesSection > summary").click()
     reader.locator(".public-note summary").click()
     expect(reader.locator(".note-body p")).to_have_text(story)
     expect(reader.locator("#loginDialog")).not_to_be_visible()
@@ -715,3 +721,129 @@ def test_survey_shares_workspace_action_and_selection_styles(browser_app, width)
         if step == 1:
             action.click()
     page.close()
+
+
+@pytest.mark.parametrize("width", [320, 1160])
+def test_plaza_browses_two_columns_opens_person_and_delays_login_until_send(browser_app, width):
+    browser, url, db, expect = browser_app
+    with db.connect() as conn:
+        for idx, topic in enumerate(("做过 SQL 留存分析", "负责三轮用户访谈和原型验证", "一起复盘大模型评测", "做过研发工具")):
+            uid = conn.execute("INSERT INTO users(email,referral_code) VALUES(?,?)",
+                               (f"f{idx}@example.com", f"f{idx}")).lastrowid
+            conn.execute("INSERT INTO talk_topics(user_id,topic) VALUES(?,?)", (uid,topic))
+    page = browser.new_page(viewport={"width": width,"height":800})
+    errors = []
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    page.goto(url)
+    cards = page.locator(".plaza-card")
+    expect(cards).to_have_count(4)
+    expect(page.locator("#profileView")).not_to_be_visible()
+    expect(page.locator("#guidesSection")).not_to_have_attribute("open","")
+    expect(page.locator("#jobSpotlight")).not_to_have_attribute("open","")
+    boxes = [cards.nth(i).bounding_box() for i in range(4)]
+    assert boxes[0]["y"] == boxes[1]["y"] and boxes[0]["x"] < boxes[1]["x"]
+    assert len({r["x"] for r in boxes}) == 2 and max(r["x"]+r["width"] for r in boxes) <= width
+    assert min(r["y"] for r in boxes[2:]) >= min(r["y"]+r["height"] for r in boxes[:2])
+    cards.first.focus()
+    page.keyboard.press("Enter")
+    expect(page.locator(".plaza-detail")).to_contain_text("做过研发工具")
+    expect(page.locator("#loginDialog")).not_to_be_visible()
+    page.keyboard.press("Escape")
+    expect(cards.first).to_be_focused()
+    page.locator("#talkQuestion").fill("SQL")
+    page.locator("#findPeopleForm button").click()
+    expect(cards).to_have_count(1)
+    cards.click()
+    page.locator("#plazaAsk").click()
+    question = "你当时是怎么定义留存指标的？"
+    page.locator("#inviteQuestion").fill(question)
+    page.locator("#composeInvite button").click()
+    expect(page.locator("#loginDialog")).to_be_visible()
+    page.get_by_role("button",name="继续浏览", exact=True).click()
+    expect(page.locator("#inviteQuestion")).to_have_value(question)
+    page.locator("#composeInvite button").click()
+    verify_dialog(page, "plazareader@example.com")
+    expect(page.locator("#talkInbox")).to_contain_text(question)
+    assert not page.request.get(url + "/api/me").json()["user"]["profile_complete"]
+    with db.connect() as conn:
+        got = conn.execute("""SELECT e.question,u.email FROM exchanges e JOIN users u ON u.id=e.recipient_id""").fetchall()
+        assert [(r["question"],r["email"]) for r in got] == [(question,"f0@example.com")]
+        assert conn.execute("SELECT COUNT(*) FROM member_views").fetchone()[0] == 0
+    assert not errors
+    page.close()
+
+
+def test_plaza_pages_can_retry_and_search_clears_the_old_cards(browser_app):
+    browser, url, db, expect = browser_app
+    with db.connect() as c:
+        for i in range(30):
+            uid = c.execute("INSERT INTO users(email,referral_code) VALUES(?,?)", (f"r{i}@example.com", f"r{i}")).lastrowid
+            c.execute("INSERT INTO talk_topics(user_id,topic) VALUES(?,?)",(uid, f"做过SQL看板和留存分析，第{i}期完整项目记录。"))
+    page = browser.new_page(viewport={"width":390,"height":740})
+    failed = []
+    def fail_once(route):
+        if "before=" in route.request.url and not failed:
+            failed.append(True)
+            route.fulfill(status=503,json={"detail":"unavailable"})
+        else:
+            route.continue_()
+    page.route("**/api/talk/plaza?*", fail_once)
+    page.goto(url)
+    cards = page.locator(".plaza-card")
+    expect(cards).to_have_count(12)
+    first = cards.first.get_attribute("data-person")
+    page.locator("#plazaPager").scroll_into_view_if_needed()
+    expect(page.locator("#browseFeedback")).to_contain_text("下一页暂时")
+    assert cards.count() == 12
+    page.locator("#plazaMore").click()
+    expect(cards).to_have_count(24)
+    assert page.evaluate("document.activeElement.dataset.person") == cards.nth(12).get_attribute("data-person")
+    page.locator("#plazaMore").click()
+    expect(cards).to_have_count(30)
+    assert first == cards.first.get_attribute("data-person")
+    assert len(set(cards.evaluate_all("cards => cards.map(b=>b.dataset.person)"))) == 30
+    expect(page.locator("#plazaPager")).not_to_be_visible()
+    page.locator("#talkQuestion").fill("水晶矿石")
+    page.locator("#findPeopleForm button").click()
+    expect(page.locator("#browseFeedback")).to_contain_text("暂时没有找到")
+    expect(cards).to_have_count(0)
+    page.locator("[data-command=clear]").click()
+    expect(cards).to_have_count(12)
+    page.close()
+
+
+def test_empty_match_returns_to_plaza_and_can_publish_without_retyping(browser_app):
+    browser, url, _, expect = browser_app
+    owner, guest = browser.new_page(), browser.new_page()
+    owner.goto(url + "/?view=talks")
+    owner.locator("#jobLogin").click()
+    verify_dialog(owner, "archive@example.com")
+    expect(owner.locator("#loginDialog")).not_to_be_visible()
+    assert owner.request.post(url+"/api/me/onboard", data={"content_confirmed":True,"tags":["SQL","产品"],
+                               "target_mode":"open","ask_scope":"matches"}).ok
+    owner.goto(url+"/?view=matches")
+    owner.locator("#browsePlaza").click()
+    expect(owner.locator("#communityGuestTitle")).to_be_visible()
+    guest.goto(url)
+    expect(guest.locator("#browseFeedback")).to_contain_text("还没有人公开")
+    owner.locator("#joinCommunity").click()
+    owner.locator("#shareFromWait").click()
+    expect(owner.locator("#offerText")).to_have_value("可以聊SQL、产品")
+    topic = "我可以聊 SQL 和产品需求排期"
+    owner.locator("#offerText").fill(topic)
+    owner.get_by_role("button",name="公开话题并接收提问").click()
+    expect(owner.locator("#infoSheet")).not_to_be_visible()
+    expect(owner.locator("#offerLabel")).to_have_text("管理我的经验卡")
+    expect(owner.locator("#plazaEmptyHint")).to_contain_text("你的经验卡已经公开")
+    guest.reload()
+    expect(guest.locator(".plaza-card")).to_contain_text(topic)
+    expect(guest.locator("#loginDialog")).not_to_be_visible()
+    guest.locator(".plaza-card").click()
+    guest.locator("#plazaAsk").click()
+    expect(guest.locator("#inviteQuestion")).not_to_have_value("")
+    owner.locator("#offerTopic").click()
+    owner.locator("#stopTopic").click()
+    expect(owner.locator("#infoSheet")).not_to_be_visible()
+    guest.reload()
+    expect(guest.locator("#browseFeedback")).to_contain_text("还没有人公开")
+    expect(guest.locator(".plaza-card")).to_have_count(0)

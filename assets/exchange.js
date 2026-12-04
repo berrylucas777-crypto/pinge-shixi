@@ -7,8 +7,6 @@
   const request = (path, method, data) => api('/api/talk/' + path, {method, body: data === undefined ? undefined : JSON.stringify(data)});
   const go = (place, explicit = false) => window.PingoJobs.navigate(place, explicit);
   const input = $('#talkQuestion');
-  const guides = [...document.querySelectorAll('.guide-card')];
-  let feed = 'all', notes = [], jobs = [], loading = false, failed = [];
   const stateNames = {pending:'待回复', chatting:'站内聊天', closed:'对话已结束', accepted:'已同意约聊', written:'已文字回复', declined:'这次不方便', historical:'以前的联系'};
   let q = '', job = null, pending = null, generation = 0, accountRevision = 0;
   let entries = [], saved = [], signals = [], ownTopic = '', visiblePeople = [];
@@ -35,7 +33,7 @@
     accountRevision++; suggested = []; lastInboxPaint = ''; inboxVersion = null; window.PingoPartners?.reset();
     pending = null; entries = []; saved = []; signals = []; ownTopic = ''; inboxFilter = 'all'; visiblePeople = [];
     $('#incomingCount').classList.add('is-hidden');
-    $('#talkInbox').replaceChildren(); clearSearch();
+    $('#talkInbox').replaceChildren(); syncPublisher(); clearSearch();
   }
 
   function clearSearch() {
@@ -44,8 +42,9 @@
       url.searchParams.delete('ask');
       history.replaceState(null, '', url);
     }
-    q = ''; job = null; input.value = ''; feed = 'all'; sharedKey = null; generation++;
+    q = ''; job = null; input.value = ''; sharedKey = null; generation++;
     $('#sharedQuestion').replaceChildren(); $('#questionJob').replaceChildren();
+    document.querySelectorAll('.plaza-resources details[open]').forEach(box => { box.open = false; });
   }
 
   async function loadMine() {
@@ -53,7 +52,7 @@
     const revision = accountRevision, seq = ++mineSequence;
     const data = await api('/api/talk/mine');
     if (revision !== accountRevision || seq !== mineSequence) return;
-    entries = data.exchanges; saved = data.questions; signals = data.job_intents || []; ownTopic = data.topic;
+    entries = data.exchanges; saved = data.questions; signals = data.job_intents || []; ownTopic = data.topic; syncPublisher();
     const count = entries.reduce((sum,e) => sum + e.unread + Number(e.incoming && e.status === 'pending'), 0);
     const badge = $('#incomingCount');
     badge.textContent = count;
@@ -69,87 +68,169 @@
 
   function currentQuestion() { return input.value.trim() || q; }
 
-  function showSection(selector, visible) {
-    $(selector).classList.toggle('is-hidden', !visible);
+  const grid = $('#topicResults'), more = $('#plazaMore');
+  const readingBoxes = [$('#jobSpotlight'), $('#notesSection')];
+  let before = null, loadingPage = false, autoPage = true;
+  let readingCache = new Map();
+  const resize = window.ResizeObserver && new ResizeObserver(entries => sizeCards(entries.map(e => e.target)));
+
+  function sizeCards(cards) {
+    const gap = parseFloat(getComputedStyle(grid).columnGap);
+    for (const card of cards) {
+      if (card.offsetHeight) card.style.gridRowEnd = 'span ' + Math.ceil((card.offsetHeight + gap) / 2);
+    }
+  }
+  function chips(tags) {
+    return tags.length ? '<span class="plaza-tags">' + tags.map(t => '<span>' + esc(t) + '</span>').join('') + '</span>' : '';
+  }
+  function headline(p) { return p.topic || p.experience || p.tags.join('、'); }
+  function plazaQuestion(p) {
+    const typed = currentQuestion();
+    if (typed && (typed.length > 16 || /[？?]|怎么|如何|哪|什么|是否|可以|能否|有没有/.test(typed))) return typed;
+    if (!typed && me?.user?.looking_for) return me.user.looking_for;
+    const tag = typed || p.tags[0];
+    return tag ? '想请教你和“' + tag + '”有关的经历。你当时亲手做了哪一部分？' : '想请教你提到的这段经历。你当时亲手做了哪一部分？';
+  }
+  function byline(p) {
+    return '<span class="plaza-byline">' + icon('circle-user-round') + '<span>' + esc(p.name) + '</span></span>';
+  }
+  function appendPeople(people) {
+    const count = grid.childElementCount;
+    grid.insertAdjacentHTML('beforeend', people.map(p => {
+      const onlyTags = !p.topic && !p.experience;
+      return '<button type="button" class="plaza-card" data-person="' + Number(p.id) + '" aria-haspopup="dialog">' +
+        '<span class="plaza-card-copy"><span class="plaza-type">' + (onlyTags ? '做过的方向' : p.topic ? '我愿意聊' : '我做过') + '</span>' +
+        '<strong>' + esc(headline(p)) + '</strong>' + (onlyTags ? '' : chips(p.tags.slice(0,2))) + '</span>' +
+        '<span class="plaza-card-foot">' + byline(p) + icon('chevron-right') + '</span></button>';
+    }).join(''));
+    icons();
+    if (resize && people.length) {
+      const added = [...grid.children].slice(count);
+      grid.classList.add('is-flowing');
+      sizeCards(added);
+      added.forEach(card => resize.observe(card));
+    }
+  }
+  function showPerson(p) {
+    const scope = p.scope === 'public' ? '本人公开的话题' : '本人向站内成员开放';
+    openSheet('<div class="plaza-detail"><span class="match-kicker">' + icon('message-circle') + scope + '</span>' +
+      '<h2 id="sheetTitle">' + esc(p.name) + '的经验卡</h2>' +
+      (p.topic ? '<h3>我愿意聊</h3><p>' + esc(p.topic) + '</p>' : '') +
+      (p.experience && p.experience !== p.topic ? '<h3>我做过的项目</h3><p>' + esc(p.experience) + '</p>' : '') +
+      (p.tags.length ? '<h3>相关标签</h3>' + chips(p.tags) : '') +
+      '<button type="button" id="plazaAsk" class="match-start">' + esc(contactLabel(p.id,'向 TA 请教')) + icon('message-circle') + '</button>' +
+      '<button type="button" id="plazaReport" class="talk-link">举报这张卡</button></div>');
+    icons();
+    $('#plazaAsk').onclick = event => run(event.currentTarget, () =>
+      askPerson(p.id, p.name, headline(p), plazaQuestion(p), job));
+    $('#plazaReport').onclick = () => withAccount('验证邮箱后可以举报这张经验卡。', () => openReport(p.id, p.name), () => showPerson(p));
   }
 
-  function drawFeed() {
-    const term = q.toLowerCase();
-    const show = type => feed === 'all' || feed === type;
-    const relevantGuides = guides.filter(card => !term || card.textContent.toLowerCase().includes(term) ||
-      card.dataset.keywords.toLowerCase().split(' ').some(word => term.includes(word)));
-    for (const card of guides) card.classList.toggle('is-hidden', !relevantGuides.includes(card));
-    for (const b of $('#browseFilters').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.feed === feed));
-    showSection('#guidesSection', show('guides') && relevantGuides.length);
-    showSection('#peopleSection', show('people') && visiblePeople.length);
-    showSection('#notesSection', show('notes') && notes.length);
-    showSection('#jobSpotlight', feed === 'all' && !q && jobs.length);
-
-    const total = (show('people') ? visiblePeople.length : 0) + (show('notes') ? notes.length : 0) +
-      (show('guides') ? relevantGuides.length : 0);
-    const relevantFailures = failed.filter(type => show(type));
-    let feedback = '';
-    if (relevantFailures.length) feedback = '部分公开内容暂时没有加载出来。 <button class="talk-link" data-command="reload">重试</button>';
-    else if (loading && !total) feedback = '正在查找…';
-    else if (!total) feedback = q ? '没有找到相关内容。可以换个关键词，或保留这个问题。' :
-      feed === 'notes' ? '暂时没有已公开的岗位自述。' : '暂时没有开放的话题。';
-    if (!loading && !total && !relevantFailures.length && feed !== 'guides') feedback += ' <button class="talk-link" data-command="guides">浏览提问指南</button>';
-    $('#browseFeedback').innerHTML = feedback;
+  function drawQuestionTools() {
     $('#questionTools').innerHTML = q ? '<div class="question-tools">' +
       '<button class="talk-link" data-command="keep">保存问题</button><button class="talk-link" data-command="share">请朋友回答</button>' +
-      (!me?.user && show('people') ? '<button class="talk-link" id="findMembers" data-command="members">查找仅向成员开放的经历</button>' : '') +
+      (!me?.user ? '<button class="talk-link" id="findMembers" data-command="members">查看向成员开放的经历</button>' : '') +
       '<button class="talk-link" data-command="clear">清除搜索</button></div>' : '';
   }
-
-  function drawReading() {
-    $('#topicResults').innerHTML = '<div class="topic-grid">' + visiblePeople.map(p =>
-      '<button type="button" class="topic-open" data-person="' + p.id + '" aria-haspopup="dialog"><span><small>' +
-      esc(p.source) + '</small><strong>' + esc(p.topic) + '</strong></span>' + icon('message-circle') + '</button>').join('') + '</div>';
-    $('#publicNotes').innerHTML = notes.map(n =>
-      '<details class="public-note"><summary><span><small>' + esc(n.company) + ' · ' + n.year + ' 年</small><strong>' +
-      esc(n.role_title) + '</strong><span class="note-preview">' + esc(n.body.slice(0, 68)) + (n.body.length > 68 ? '…' : '') +
-      '</span></span>' + icon('chevron-down') + '</summary><div class="note-body"><p>' + esc(n.body) +
-      '</p><small>匿名本人自述 · 任职未经核验</small><button class="talk-link" data-report-note="' + n.id + '">举报这条经历</button></div></details>').join('');
-    $('#spotlightJobs').innerHTML = jobs.map(j => '<a class="spotlight-job" href="/?job=' + encodeURIComponent(j.id) + '"><span><small>' +
-      esc(j.company) + ' · ' + esc(({intern:'实习',campus:'应届校招',experienced:'社招'})[j.kind] || '其他') + ' · ' + esc(j.category) + '</small><strong>' + esc(j.title) + '</strong></span>' + icon('chevron-right') + '</a>').join('');
-    icons(); drawFeed();
+  function emptyHint() {
+    if (q) return '试试更短的词，比如“用户访谈”或“SQL”。';
+    return ownTopic ? '你的经验卡已经公开，其他人可以在广场找到你。' : '做过一段项目？写一句你愿意聊的经历，就可以让别人找到你。';
   }
-
-  async function home() {
-    const id = ++generation;
-    $('#matchPrompt').textContent = matchIntentSummary(me?.user);
-    $('#questionJob').innerHTML = jobLink(job);
-    $('#topicTitle').textContent = q ? '能聊这个问题的人' : '开放话题';
-    if (sharedKey) renderShared(sharedKey); else $('#sharedQuestion').replaceChildren();
+  function syncPublisher() {
+    $('#offerLabel').textContent = ownTopic ? '管理我的经验卡' : '分享我的经验';
+    if ($('#plazaEmptyHint')) $('#plazaEmptyHint').textContent = emptyHint();
+  }
+  function emptyFeed() {
+    const title = q ? '暂时没有找到聊这个话题的人' : me?.user ? '暂时还没有其他搭子的经验卡' : '还没有人公开经验卡';
+    return '<div class="plaza-empty">' + icon('messages-square') + '<div><strong>' + title + '</strong><p id="plazaEmptyHint">' + emptyHint() + '</p>' +
+      (!q && !me?.user ? '<button class="talk-link" id="findMembers" data-command="members">查看向成员开放的经历</button>' : '') + '</div></div>';
+  }
+  async function loadPage(append = false, manual = false) {
+    if (loadingPage || (append && before == null)) return;
+    const seq = generation;
+    loadingPage = true;
+    const feedback = $('#browseFeedback');
+    if (!append) feedback.textContent = '正在读取经验卡…';
+    grid.setAttribute('aria-busy','true'); more.disabled = true; more.textContent = '正在读取…';
     const params = new URLSearchParams();
     if (q) params.set('q', q);
     if (job) params.set('job_id', job.id);
-    loading = true; failed = []; visiblePeople = []; notes = []; jobs = []; drawFeed();
-    const [topicData, memberData, reading] = await Promise.allSettled([
-      api('/api/talk/topics?' + params),
-      me?.user && q ? api('/api/members?' + new URLSearchParams({question:q})) : Promise.resolve({members:[]}),
-      api('/api/talk/reading?' + new URLSearchParams(q ? {q} : {})),
-    ]);
-    if (generation !== id) return;
-    loading = false;
-    if (topicData.status === 'fulfilled') {
-      visiblePeople = topicData.value.topics.filter(t => t.user_id !== me?.user?.id)
-        .map(t => ({id:t.user_id, name:'这位分享者', topic:t.topic, source:'本人开放提问'}));
-    } else failed.push('people');
-    if (memberData.status === 'fulfilled') {
-      for (const member of memberData.value.members) {
-        if (!visiblePeople.some(p => p.id === member.id)) visiblePeople.push({
-          id:member.id, name:member.name, topic:member.experience, source:'成员可见 · 愿意接收提问'
-        });
+    if (append) params.set('before', before);
+    try {
+      const data = await request('plaza?' + params);
+      if (seq !== generation) return;
+      const seen = new Set(visiblePeople.map(p => p.id));
+      const added = data.people.filter(p => !seen.has(p.id));
+      visiblePeople.push(...added); appendPeople(added);
+      before = data.next_before;
+      feedback.innerHTML = visiblePeople.length ? '<span class="sr-only">已显示 ' + visiblePeople.length + ' 张经验卡</span>' : emptyFeed();
+      if (manual && added.length) grid.querySelector('[data-person="' + Number(added[0].id) + '"]').focus();
+    } catch {
+      if (seq !== generation) return;
+      if (append) { autoPage = false; feedback.textContent = '下一页暂时没有加载出来，已浏览的卡片还在。'; }
+      else feedback.innerHTML = '经验卡暂时没有加载出来。 <button class="talk-link" data-command="reload">重新加载</button>';
+    } finally {
+      if (seq === generation) {
+        loadingPage = false; grid.setAttribute('aria-busy','false');
+        more.disabled = false; more.textContent = '查看更多搭子'; $('#plazaPager').hidden = before == null;
       }
-    } else failed.push('people');
-    if (reading.status === 'fulfilled') { notes = reading.value.notes; jobs = reading.value.jobs; }
-    else failed.push('notes');
-    drawReading();
+    }
   }
+  more.onclick = () => loadPage(true, true);
+  // Append one page on scroll. Keep the rest user-initiated so the tools below stay reachable.
+  if (window.IntersectionObserver) new IntersectionObserver(entries => {
+    if (entries.some(e => e.isIntersecting) && autoPage && !loadingPage && before != null && !$('#communityGuest').classList.contains('is-hidden')) {
+      autoPage = false; loadPage(true);
+    }
+  }).observe($('#plazaPager'));
 
-  function searchFor(value, section = 'all') {
-    q = value.trim(); input.value = q; feed = section;
+  function readingData(term) {
+    if (!readingCache.has(term)) {
+      const cache = readingCache;
+      cache.set(term, request('reading?' + new URLSearchParams(term ? {q:term} : {}))
+        .catch(error => { cache.delete(term); throw error; }));
+    }
+    return readingCache.get(term);
+  }
+  async function loadReading(box) {
+    if (!box.open || box.dataset.loaded) return;
+    const id = generation, isNotes = box.id === 'notesSection';
+    const target = isNotes ? $('#publicNotes') : $('#spotlightJobs');
+    box.dataset.loaded = 'loading'; target.textContent = '正在读取…';
+    try {
+      const {notes,jobs} = await readingData(isNotes ? q : '');
+      if (id !== generation) return;
+      if (isNotes) target.innerHTML = notes.map(n =>
+        '<details class="public-note"><summary><span><small>' + esc(n.company) + ' · ' + n.year + ' 年</small><strong>' +
+        esc(n.role_title) + '</strong><span class="note-preview">' + esc(n.body.slice(0,68)) + (n.body.length > 68 ? '…' : '') +
+        '</span></span>' + icon('chevron-down') + '</summary><div class="note-body"><p>' + esc(n.body) +
+        '</p><small>匿名本人自述 · 任职未经核验</small><button class="talk-link" data-report-note="' + Number(n.id) + '">举报这条经历</button></div></details>').join('') ||
+        (q ? '没有找到相关的岗位自述。' : '暂时没有已公开的岗位自述。');
+      else target.innerHTML = jobs.map(j => '<a class="spotlight-job" href="/?job=' + encodeURIComponent(j.id) + '"><span><small>' +
+        esc(j.company) + ' · ' + esc(({intern:'实习',campus:'应届校招',experienced:'社招'})[j.kind] || '其他') + ' · ' + esc(j.category) + '</small><strong>' +
+        esc(j.title) + '</strong></span>' + icon('chevron-right') + '</a>').join('') || '暂时没有可展示的公开岗位。';
+      box.dataset.loaded = 'ready'; icons();
+    } catch {
+      if (id !== generation) return;
+      delete box.dataset.loaded;
+      target.innerHTML = '暂时未能读取。 <button class="talk-link" data-command="reading">重试</button>';
+    }
+  }
+  readingBoxes.forEach(box => box.addEventListener('toggle', () => loadReading(box)));
+
+  async function home() {
+    generation++; before = null; autoPage = true; loadingPage = false; readingCache = new Map();
+    resize?.disconnect(); visiblePeople = []; grid.replaceChildren(); $('#plazaPager').hidden = true;
+    $('#matchPrompt').textContent = me?.user?.profile_complete ? matchIntentSummary(me.user) : '先逛项目经历，也可以按标签匹配。';
+    $('#questionJob').innerHTML = jobLink(job);
+    $('#topicTitle').textContent = q ? '能聊这个问题的人' : '大家愿意聊的经验';
+    if (sharedKey) renderShared(sharedKey); else $('#sharedQuestion').replaceChildren();
+    drawQuestionTools();
+    readingBoxes.forEach(box => { delete box.dataset.loaded; loadReading(box); });
+    await loadPage();
+  }
+  function searchFor(value) {
+    q = value.trim(); input.value = q;
     home();
   }
 
@@ -215,9 +296,11 @@
   async function editTopic(draft = null, replacing = false) {
     if (me?.user) await loadMine();
     const wasGuest = !me?.user;
+    const profileDraft = me?.user?.experience || (me?.user?.tags?.length ? '可以聊' + me.user.tags.join('、') : '');
+    const initial = draft ?? (ownTopic || profileDraft.slice(0,120));
     openSheet('<h2 id="sheetTitle">我愿意分享</h2><form id="topicEditor"><label for="offerText">你做过什么，可以聊什么？</label>' +
-      '<textarea rows="2" id="offerText" minlength="2" maxlength="120" required placeholder="做过三轮用户访谈，可以聊从访谈到需求排期。">' + esc(draft ?? ownTopic) +
-      '</textarea><p class="sheet-note">' + (replacing ? '这个账号已有公开话题，保存后会替换原话题。' : '发布后只公开这句话。你可以随时收起话题。') +
+      '<textarea rows="2" id="offerText" minlength="2" maxlength="120" required placeholder="做过三轮用户访谈，可以聊从访谈到需求排期。">' + esc(initial) +
+      '</textarea><p class="sheet-note">' + (replacing ? '这个账号已有公开话题，保存后会替换原话题。' : '游客只会看到这句话、相关标签和化名。你可以随时收起公开话题，成员可见的资料沿用原设置。') +
       '</p><p id="talkFormError" role="alert"></p><button class="primary-button">' +
       (ownTopic ? '保存公开话题' : '公开话题并接收提问') + '</button></form>' +
       (ownTopic ? '<button id="stopTopic" class="talk-link">收起话题</button>' : ''));
@@ -227,9 +310,11 @@
         if (ownTopic && ownTopic !== text) { await editTopic(text, true); return; }
       }
       await request('topic','PUT',{topic:text,publish});
-      closeSheet();
-      if (!$('#talksView').classList.contains('is-hidden')) await inbox(); else await home();
-      showToast(publish ? '话题已公开' : '已收起话题');
+      ownTopic = publish ? text : ''; syncPublisher(); closeSheet();
+      if (!$('#talksView').classList.contains('is-hidden')) await inbox();
+      else if (!$('#communityGuest').classList.contains('is-hidden')) await home();
+      else await go('community');
+      showToast(publish ? '经验卡已发布到搭子广场' : '公开经验卡已收起');
     };
     $('#topicEditor').onsubmit = event => {
       event.preventDefault();
@@ -395,25 +480,21 @@
 
   $('#findPeopleForm').onsubmit = event => { event.preventDefault(); searchFor(input.value); };
   input.addEventListener('input', () => { if (!input.value && q) searchFor(''); });
-  $('#browseFilters').onclick = event => {
-    const b = event.target.closest('[data-feed]');
-    if (b) { feed = b.dataset.feed; drawFeed(); }
-  };
   $('#communityGuest').addEventListener('click', event => {
     const b = event.target.closest('button');
     if (!b) return;
     if (b.hasAttribute('data-use-guide')) {
-      searchFor(b.closest('details').querySelector('blockquote').textContent, 'people');
-      $('#browseFilters [aria-pressed=true]').focus();
+      searchFor(b.closest('details').querySelector('blockquote').textContent);
+      $('#guidesSection').open = false; $('#topicTitle').focus();
     }
     if (b.dataset.command === 'members') withAccount('验证邮箱后查看仅向成员开放的经历。', home);
     if (b.dataset.command === 'reload') home();
-    if (b.dataset.command === 'guides') { clearSearch(); feed = 'guides'; home(); }
+    if (b.dataset.command === 'reading') loadReading(b.closest('.plaza-disclosure'));
     if (b.dataset.command === 'clear') { clearSearch(); home(); input.focus(); }
     if (b.dataset.command === 'keep' || b.dataset.command === 'share') run(b, () => saveQuestion(q, job, b.dataset.command === 'share'));
     if (b.dataset.person) {
       const p = visiblePeople.find(row => row.id === Number(b.dataset.person));
-      if (p) askPerson(p.id, p.name, p.topic, currentQuestion() || me?.user?.looking_for, job);
+      if (p) showPerson(p);
     }
     if (b.dataset.reportNote) reportNote(Number(b.dataset.reportNote));
   });
@@ -439,7 +520,7 @@
   }
 
   window.PingoTalk = {
-    hasPending: () => Boolean(pending), withAccount, home, inbox, clearSearch, currentQuestion, askPerson, contactLabel, startMatch, recommendations, writtenReply, noteDialog, loadMine, reset,
+    hasPending: () => Boolean(pending), withAccount, home, inbox, clearSearch, currentQuestion, askPerson, contactLabel, startMatch, recommendations, publishExperience: button => run(button, () => editTopic()), writtenReply, noteDialog, loadMine, reset,
     shareFromProfile: () => {
       const question = me?.user?.looking_for;
       if (question) run(null, () => saveQuestion(question, null, true));

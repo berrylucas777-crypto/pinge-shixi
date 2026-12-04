@@ -346,12 +346,15 @@ function renderPoolRally(data) {
 }
 
 function poolWaitCard() {
-  if (me?.pool_pass?.paused) {
-    return '<article class="match-card pool-wait"><h2>这轮推荐已结束</h2><p>可以继续逛公开话题，或重新参加接下来的四轮推荐。</p><button id="renewPool" class="talk-link">继续参加推荐</button></article>';
-  }
-  return '<article class="match-card pool-wait"><h2>这次还没有合适的推荐</h2><p>可以先看看池内成员做过的项目。下一轮推荐在 ' +
-    escapeHtml(pool.next_match_label || '周一或周三 21:00') + '。</p><div class="question-tools"><button type="button" id="exploreNow" class="talk-primary">浏览池内经历</button>' +
-    (pool.count >= 2 ? '<button type="button" id="earlyMatch" class="talk-link">现在试试推荐</button>' : '') + '</div></article>';
+  const paused = me?.pool_pass?.paused;
+  const title = paused ? '这轮推荐已结束' : '这次还没有合适的推荐';
+  const hint = paused ? '可以去广场看看其他人的经历，或继续参加接下来的四轮推荐。' :
+    '广场上也可以按经历找人。下一轮推荐在 ' + escapeHtml(pool.next_match_label || '周一或周三 21:00') + '。';
+  const retry = paused ? '<button type="button" id="renewPool" class="talk-link">继续参加推荐</button>' :
+    pool.count >= 2 ? '<button type="button" id="earlyMatch" class="talk-link">现在试试推荐</button>' : '';
+  const share = me?.user?.experience || me?.user?.tags?.length ? '<button type="button" id="shareFromWait" class="talk-link">分享我的经验</button>' : '';
+  return '<article class="match-card pool-wait"><h2>' + title + '</h2><p>' + hint + '</p><div class="question-tools">' +
+    '<button type="button" id="browsePlaza" class="talk-primary">逛搭子广场</button>' + share + retry + '</div></article>';
 }
 
 async function confirmEarlyMatch() {
@@ -407,7 +410,8 @@ function renderMatches() {
     matchDeck.innerHTML = poolWaitCard();
     document.querySelector('#renewPool')?.addEventListener('click', renewPool);
     document.querySelector('#earlyMatch')?.addEventListener('click', confirmEarlyMatch);
-    document.querySelector('#exploreNow')?.addEventListener('click', () => setResultsView('explore'));
+    document.querySelector('#shareFromWait')?.addEventListener('click', e => window.PingoTalk.publishExperience(e.currentTarget));
+    document.querySelector('#browsePlaza')?.addEventListener('click', () => { window.PingoTalk.clearSearch(); window.PingoJobs.navigate('community'); });
     renderMatchCarousel();
     return;
   }
@@ -812,14 +816,14 @@ exploreTab.addEventListener('click', () => setResultsView('explore'));
 
 document.querySelector('#aboutButton').addEventListener('click', () => {
   openSheet('<img class="brand-dialog-mark" alt="" src="assets/pingo-mascot.webp"><h2 id="sheetTitle">拼个实习怎么玩</h2>' +
-    '<p>点“匹配搭子”，选自己做过和想找的项目标签，也可以补充具体问题。推荐卡会告诉你对方做过什么、为什么适合聊。</p>' +
-    '<p>从推荐卡或具体岗位发出邀请。对方同意后，在“我的搭子”一对一聊天，也可以只回复一次。</p>' +
+    '<p>先逛搭子广场，看看大家愿意聊的项目。想按自己的方向找人，可以点“匹配搭子”，选做过和想了解的项目标签。</p>' +
+    '<p>从经验卡、推荐卡或具体岗位发出邀请。对方同意后，在“我的搭子”一对一聊天，也可以只回复一次。</p>' +
     '<button id="closeBrandInfo" class="primary-button">回去逛逛</button>');
   document.querySelector('#closeBrandInfo').onclick = closeSheet;
 });
 
 document.querySelector('#privacyButton').addEventListener('click', () => {
-  openSheet('<h2 id="sheetTitle">隐私说明</h2><p>公开分享话题由本人主动发布，只展示话题文字。岗位自述经审核匿名展示，具体经历仍可能让熟人识别你。</p><p>邀请和聊天仅双方可见，站内聊天不公开邮箱。在岗位里主动报名后，会向浏览者展示你的昵称和该意愿，可随时撤回。聊后记录仅自己可见。主动分享的问题链接可供持有链接的人阅读。</p>');
+  openSheet('<h2 id="sheetTitle">隐私说明</h2><p>游客只能看到本人主动公开的话题、由话题归纳的标签和化名。已登录成员还能看到明确开放给成员的昵称和项目经历。你可以收起公开话题，也可以在“我的档案”调整成员可见范围。岗位自述经审核匿名展示，具体经历仍可能让熟人识别你。</p><p>邀请和聊天仅双方可见，站内聊天不公开邮箱。在岗位里主动报名后，会向浏览者展示你的昵称和该意愿，可随时撤回。聊后记录仅自己可见。主动分享的问题链接可供持有链接的人阅读。</p>');
 });
 
 avatarButton.addEventListener('click', () => {
