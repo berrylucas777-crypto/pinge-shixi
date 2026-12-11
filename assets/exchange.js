@@ -39,8 +39,11 @@
   function clearSearch() {
     if (sharedKey) {
       const url = new URL(location.href);
-      url.searchParams.delete('ask');
-      history.replaceState(null, '', url);
+      if (url.searchParams.has('ask')) {
+        url.searchParams.delete('ask');
+        url.searchParams.set('view', 'community');
+        history.replaceState(null, '', url);
+      }
     }
     liveOnly = false; q = ''; job = null; input.value = ''; sharedKey = null; generation++;
     $('#sharedQuestion').replaceChildren(); $('#questionJob').replaceChildren();
@@ -70,6 +73,11 @@
   }
 
   function currentQuestion() { return input.value.trim() || q; }
+
+  function restoreSharedQuestion(key) {
+    generation++; sharedKey = key; q = ''; job = null; input.value = '';
+    $('#sharedQuestion').replaceChildren(); $('#questionJob').replaceChildren();
+  }
 
   const grid = $('#topicResults'), more = $('#plazaMore');
   const readingBoxes = [$('#jobSpotlight'), $('#notesSection')];
@@ -760,7 +768,7 @@
 
   window.PingoTalk = {
     interestButton, syncInterestButtons,
-    hasPending: () => Boolean(pending), withAccount, home, inbox, clearSearch, currentQuestion, askPerson, contactLabel, startMatch, recommendations, publishExperience: button => run(button, () => editTopic()), writtenReply, noteDialog, loadMine, reset,
+    hasPending: () => Boolean(pending), withAccount, home, inbox, clearSearch, restoreSharedQuestion, currentQuestion, askPerson, contactLabel, startMatch, recommendations, publishExperience: button => run(button, () => editTopic()), writtenReply, noteDialog, loadMine, reset,
     shareFromProfile: () => {
       const question = me?.user?.looking_for;
       if (question) run(null, () => saveQuestion(question, null, true));

@@ -55,7 +55,7 @@ def test_browse_cancel_verify_and_resume_saved_job(browser_app, width):
     page = browser.new_page(viewport={"width": width, "height": 900})
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
-    page.goto(url)
+    page.goto(url + "/?view=community")
     expect(page.locator("#communityGuest")).to_be_visible()
     expect(page.locator("#loginDialog")).not_to_be_visible()
     page.get_by_role("button", name="找搭子", exact=True).click()
@@ -231,7 +231,7 @@ def test_two_people_from_job_to_answer_and_private_next_step(browser_app):
     page_errors = []
     for page in (host, seeker):
         page.on("pageerror", lambda exc: page_errors.append(str(exc)))
-    host.goto(url)
+    host.goto(url + "/?view=community")
     host.locator("#offerTopic").click()
     expect(host.locator("#loginDialog")).not_to_be_visible()
     topic = "做过 Software Engineer Intern，可以聊软件工程实习每天的代码评审。"
@@ -286,7 +286,7 @@ def test_confirm_intent_explore_direct_invite_and_share_question(browser_app):
     browser, url, _, expect = browser_app
     host = browser.new_page()
     seeker = browser.new_page(viewport={"width":390,"height":844})
-    host.goto(url)
+    host.goto(url + "/?view=community")
     host.locator("#joinCommunity").click()
     expect(host.locator("#loginDialog")).not_to_be_visible()
     host.locator("#profileNotes summary").click()
@@ -307,7 +307,7 @@ def test_confirm_intent_explore_direct_invite_and_share_question(browser_app):
     verify_dialog(host, "pool-host@example.com")
     expect(host.locator("#resultsView")).to_be_visible()
 
-    seeker.goto(url)
+    seeker.goto(url + "/?view=community")
     seeker.locator("#talkQuestion").fill("增长产品怎么排需求")
     seeker.locator("#findPeopleForm button").click()
     expect(seeker.locator("#topicResults")).not_to_contain_text("做过增长产品的需求排期")
@@ -352,7 +352,7 @@ def test_public_reading_loads_independently_of_session(browser_app):
     held = []
     page.route("**/api/me", lambda route: held.append(route))
     page.route("**/api/config", lambda route: held.append(route))
-    page.goto(url)
+    page.goto(url + "/?view=community")
     expect(page.locator(".spotlight-job")).to_have_count(0)
     page.locator("#jobSpotlight > summary").click()
     expect(page.locator(".spotlight-job")).to_have_count(2)
@@ -393,7 +393,7 @@ def test_guest_writes_experience_then_reads_and_reports_published_note(browser_a
     with db.connect() as conn:
         assert conn.execute("SELECT count(*) FROM job_experiences").fetchone()[0] == 1
         conn.execute("UPDATE job_experiences SET status='published'")
-    reader.goto(url)
+    reader.goto(url + "/?view=community")
     reader.locator("#notesSection > summary").click()
     reader.locator(".public-note summary").click()
     expect(reader.locator(".note-body p")).to_have_text(story)
@@ -447,7 +447,7 @@ def test_match_first_and_two_way_chat(browser_app):
     for page,intro,email in [(host,"我做过 SQL 漏斗分析，想学用户访谈。","pair-host@example.com"),
                               (seeker,"我做过用户访谈，想学 SQL 漏斗分析。","pair-seeker@example.com")]:
         page.on("pageerror", lambda e: errors.append(str(e)))
-        page.goto(url)
+        page.goto(url + "/?view=community")
         expect(page.locator("#loginDialog")).not_to_be_visible()
         cta=page.get_by_role("button",name="匹配搭子",exact=True)
         assert cta.bounding_box()["y"] < page.locator("#findPeopleForm").bounding_box()["y"]
@@ -552,7 +552,7 @@ def test_matching_click_survives_slow_returning_session(browser_app):
         assert page.request.post(url+"/api/me/onboard",data={**profile,"content_confirmed":True}).ok
     pending=[]
     returning.route("**/api/me",lambda route: pending.append(route))
-    returning.goto(url)
+    returning.goto(url + "/?view=community")
     returning.locator("#joinCommunity").click()
     expect(returning.locator("#profileView")).to_be_visible()
     assert pending
@@ -707,7 +707,7 @@ def test_survey_retries_catalog_on_second_page_without_losing_draft(browser_app)
 def test_survey_shares_workspace_action_and_selection_styles(browser_app, width):
     browser, url, _, expect = browser_app
     page = browser.new_page(viewport={"width": width, "height": 820}, reduced_motion="reduce")
-    page.goto(url)
+    page.goto(url + "/?view=community")
 
     def appearance(element, properties):
         return element.evaluate("(el, names) => names.map(name => getComputedStyle(el)[name])", properties)
@@ -749,7 +749,7 @@ def test_plaza_browses_two_columns_opens_person_and_delays_login_until_send(brow
     page = browser.new_page(viewport={"width": width,"height":800})
     errors = []
     page.on("pageerror", lambda exc: errors.append(str(exc)))
-    page.goto(url)
+    page.goto(url + "/?view=community")
     cards = page.locator(".plaza-card[data-person]")
     expect(cards).to_have_count(4)
     expect(page.locator("#profileView")).not_to_be_visible()
@@ -804,7 +804,7 @@ def test_plaza_pages_can_retry_and_search_clears_the_old_cards(browser_app):
         else:
             route.continue_()
     page.route("**/api/talk/plaza?*", fail_once)
-    page.goto(url)
+    page.goto(url + "/?view=community")
     cards = page.locator(".plaza-card[data-person]")
     expect(cards).to_have_count(12)
     first = cards.first.get_attribute("data-person")
@@ -840,7 +840,7 @@ def test_empty_match_returns_to_plaza_and_can_publish_without_retyping(browser_a
     owner.goto(url+"/?view=matches")
     owner.locator("#browsePlaza").click()
     expect(owner.locator("#communityGuestTitle")).to_be_visible()
-    guest.goto(url)
+    guest.goto(url + "/?view=community")
     expect(guest.locator(".plaza-project")).to_be_visible()
     expect(guest.locator(".plaza-card[data-person]")).to_have_count(0)
     owner.locator("#joinCommunity").click()
@@ -974,7 +974,7 @@ def test_guest_imports_resume_to_offer_only_after_review(browser_app):
 def test_read_author_archive_search_covenant_and_job_interview(browser_app):
     browser,url,db,expect=browser_app
     page=browser.new_page(viewport={'width':390,'height':844})
-    page.goto(url)
+    page.goto(url + "/?view=community")
     page.locator('#aboutButton').click()
     expect(page.locator('#sheetContent')).to_contain_text('我们的社区公约')
     page.locator('#closeBrandInfo').click()
@@ -1045,7 +1045,7 @@ def test_person_contact_login_resumes_this_person_then_operator_reply(browser_ap
     errors=[]
     page.on('pageerror',lambda e: errors.append(str(e)))
     monkeypatch.setenv('DATA_ADMIN_EMAILS','contact-admin@example.com')
-    page.goto(url)
+    page.goto(url + "/?view=community")
     page.locator('[data-archive="58"]').click()
     expect(page.locator('#sheetTitle')).to_have_text('七天半')
     expect(page.locator('.person-experience-list')).to_contain_text('前期参与跨境电商选品')
@@ -1096,7 +1096,7 @@ def test_star_archive_survives_login_reload_and_contact_joins_same_buddy(browser
     page=browser.new_page(viewport={'width':390,'height':844})
     errors=[]
     page.on('pageerror',lambda e: errors.append(str(e)))
-    page.goto(url)
+    page.goto(url + "/?view=community")
     tile=page.locator('.plaza-tile').filter(has=page.locator('[data-archive="58"]'))
     star=tile.locator('[data-interest-kind]')
     star.click()
@@ -1146,7 +1146,7 @@ def test_recommendation_star_and_private_conversation_share_one_person(browser_a
     uid=page.request.get(url+'/api/me').json()['user']['id']
     from test_relationships import slate
     slate(db,uid,[hid],'browser-round')
-    page.goto(url)
+    page.goto(url + "/?view=community")
     tile=page.locator('.plaza-tile').filter(has=page.locator('[data-person="'+str(hid)+'"]'))
     tile.locator('[data-interest-kind]').click()
     expect(tile.locator('[data-interest-kind]')).to_have_attribute('aria-pressed','true')

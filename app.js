@@ -128,6 +128,7 @@ function setAuth(nextToken) {
 }
 
 function hideAllViews() {
+  window.PingoProduct?.hide();
   document.querySelector('.site-shell').classList.remove('survey-active');
   window.PingoJobs?.hide();
   communityGuest.classList.add('is-hidden');
@@ -805,7 +806,7 @@ archiveForm.addEventListener('submit', async (event) => {
 });
 
 
-document.querySelector('#brandButton').addEventListener('click', () => { window.PingoTalk.clearSearch(); window.PingoJobs.navigate('community'); });
+document.querySelector('#brandButton').addEventListener('click', () => { window.PingoTalk.clearSearch(); window.PingoJobs.navigate('home'); });
 matchesTab.addEventListener('click', () => setResultsView('matches'));
 exploreTab.addEventListener('click', () => setResultsView('explore'));
 

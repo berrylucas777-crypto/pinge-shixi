@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#f6f8fb" />
+    <meta name="theme-color" content="#ffffff" />
     <meta name="description" content="想换方向，问问做过的人。用项目经历找到愿意交流的人，了解工作日常，也可以浏览实习岗位。" />
     <meta name="robots" content="index,follow,max-image-preview:large" />
     <link rel="canonical" href="https://shixi.seu-link.fit/" />
@@ -19,6 +19,7 @@
     <link rel="stylesheet" href="styles.css?v=20261204.9" />
     <link rel="stylesheet" href="jobs.css?v=20261204.9" />
     <link rel="stylesheet" href="assets/exchange.css?v=20261204.9" />
+    <link rel="stylesheet" href="assets/product.css?v=20261211.1" />
   </head>
   <body>
     <div class="site-shell">
@@ -28,17 +29,68 @@
           <span>拼个实习</span>
         </button>
         <nav class="workspace-nav" aria-label="主要导航">
-          <button type="button" data-destination="community" class="is-active" aria-current="page"><i data-lucide="users"></i><span>找搭子</span></button>
+          <button type="button" data-destination="home" class="is-active" aria-current="page"><i data-lucide="house"></i><span>首页</span></button>
+          <button type="button" data-destination="community"><i data-lucide="users"></i><span>找搭子</span></button>
           <button type="button" data-destination="discover"><i data-lucide="compass"></i><span>发现实习</span></button>
           <button type="button" data-destination="talks"><i data-lucide="messages-square"></i><span>我的搭子</span><span id="incomingCount" class="nav-count is-hidden" aria-label="待回复邀请"></span></button>
         </nav>
         <div class="top-actions">
+          <button type="button" class="product-button product-button-small" data-destination="request"><i data-lucide="plus" aria-hidden="true"></i><span>发布需求</span></button>
           <button type="button" class="brand-info" id="aboutButton" aria-haspopup="dialog"><i data-lucide="info" aria-hidden="true"></i>拼个实习怎么玩</button>
           <button class="avatar-button is-hidden" id="avatarButton" aria-label="账户菜单" title="账户菜单">U</button>
         </div>
       </header>
 
       <main>
+        <section id="landingView" class="product-view" aria-labelledby="landingTitle">
+          <div class="product-hero">
+            <div class="product-hero-copy">
+              <span class="product-eyebrow"><span class="product-dot"></span>给实习路上的你，多一个聊得来的人</span>
+              <h1 id="landingTitle" tabindex="-1">拼个实习<span class="brand-period">.</span></h1>
+              <p class="product-hero-line">一个具体问题，遇见对的人。</p>
+              <p class="product-hero-description">聊项目、问日常、一起准备下一步。<br>从你的需求出发，找到有相关经历的实习搭子。</p>
+              <div class="product-hero-actions"><button class="product-button" type="button" data-destination="request">发布我的需求<i data-lucide="arrow-up-right" aria-hidden="true"></i></button><button class="product-button product-button-outline" type="button" data-product-demo><i data-lucide="play" aria-hidden="true"></i>体验 Demo</button></div>
+              <span class="product-hero-note">免费交流 <span>·</span> 按项目经历匹配 <span>·</span> 先看 Demo，无需登录</span>
+            </div>
+            <div class="product-hero-bottom"><span>不同的经历，也能成为彼此的下一步</span><a href="#productScenarios" aria-label="看看大家想聊什么"><i data-lucide="arrow-down" aria-hidden="true"></i></a></div>
+          </div>
+          <section id="productScenarios" class="product-section" aria-labelledby="scenarioTitle">
+            <div class="product-section-heading"><div><span class="product-eyebrow">从一个问题开始</span><h2 id="scenarioTitle">你也在想这些吗？</h2></div><button type="button" class="product-text-action" data-destination="request">写下我的问题<i data-lucide="arrow-up-right" aria-hidden="true"></i></button></div>
+            <div class="product-scenario-grid">
+              <button type="button" class="product-scenario" data-product-scenario="product"><span class="product-category category-blue"><i data-lucide="layers" aria-hidden="true"></i>产品 / 设计</span><strong>第一份产品实习，<br>怎么做好一次需求评审？</strong><span>想听听从用户访谈到需求上线的真实日常。</span><span class="scenario-bottom"><span>需求评审 · 用户研究</span><i data-lucide="arrow-up-right" aria-hidden="true"></i></span></button>
+              <button type="button" class="product-scenario" data-product-scenario="engineering"><span class="product-category category-green"><i data-lucide="code-2" aria-hidden="true"></i>开发 / 工程</span><strong>第一次改线上代码，<br>实习生能独立做到哪一步？</strong><span>想找做过前端项目的人聊聊代码评审与上线。</span><span class="scenario-bottom"><span>前端开发 · 项目上线</span><i data-lucide="arrow-up-right" aria-hidden="true"></i></span></button>
+              <button type="button" class="product-scenario" data-product-scenario="growth"><span class="product-category category-coral"><i data-lucide="chart-no-axes-combined" aria-hidden="true"></i>增长 / 数据</span><strong>会写 SQL 之后，<br>怎么做第一场增长实验？</strong><span>把分析变成行动，和有实验经历的人对照一下。</span><span class="scenario-bottom"><span>数据分析 · A/B 测试</span><i data-lucide="arrow-up-right" aria-hidden="true"></i></span></button>
+            </div>
+          </section>
+          <section class="product-process-band" aria-labelledby="processTitle"><div class="product-section"><div class="product-section-heading"><div><span class="product-eyebrow">把第一句话变得简单</span><h2 id="processTitle">三步，开始一场有内容的交流。</h2></div><span class="product-process-caption">从“想认识人”到“知道聊什么”</span></div><ol class="product-process"><li><span class="process-number">01</span><h3>说说你想聊什么</h3><p>写下问题、背景和想了解的方向。</p></li><li><span class="process-number">02</span><h3>遇见有相关经历的人</h3><p>看看 TA 做过什么，以及为什么适合聊。</p></li><li><span class="process-number">03</span><h3>带着具体问题打个招呼</h3><p>从一个项目细节开始，彼此都更好回答。</p></li></ol></div></section>
+          <section class="product-section" aria-labelledby="productPeopleTitle"><div class="product-section-heading"><div><span class="product-eyebrow">不同经历，都值得分享</span><h2 id="productPeopleTitle">认识一下，你可能遇见的搭子。</h2></div><span class="product-example-label">示例人物 · 体验后可找真人</span></div><div id="productPeople" class="product-people-grid"></div></section>
+          <section class="product-faq-band"><div class="product-section product-faq-layout"><div><span class="product-eyebrow">开始之前</span><h2>一些你可能想问的。</h2><img src="assets/pingo-mascot.webp" alt="拼个实习品牌吉祥物" width="104" height="104" loading="lazy"></div><div class="product-faq"><details><summary>Demo 和真实匹配有什么区别？<i data-lucide="plus" aria-hidden="true"></i></summary><p>Demo 使用示例人物，你可以填写需求、查看匹配理由、体验约聊。想找真人时，点“用这份需求找真人”，查看资料时再验证邮箱。</p></details><details><summary>没有实习经历，也能参与吗？<i data-lucide="plus" aria-hidden="true"></i></summary><p>可以。课程项目、个人作品，或一个想请教的具体问题，都能作为开始。自己的经历是选填项。</p></details><details><summary>匹配之后，一定要约聊吗？<i data-lucide="plus" aria-hidden="true"></i></summary><p>由你决定。先看对方的项目经历和愿意聊的话题，再发一条具体的邀请。真实交流需要对方同意，任何一方都可以结束聊天。</p></details><details><summary>找搭子是免费的吗？<i data-lucide="plus" aria-hidden="true"></i></summary><p>目前全部免费。真实推荐使用主动公开、愿意交流的成员资料；没有合适的人时，会如实告诉你。</p></details></div></div></section>
+          <section class="product-final"><span class="product-eyebrow">下一步，有人一起想</span><h2>你的问题，可能正是 TA 的经历。</h2><button type="button" class="product-button" data-destination="request">找个搭子，聊聊看<i data-lucide="arrow-up-right" aria-hidden="true"></i></button></section>
+        </section>
+
+        <section id="requestView" class="product-view product-flow is-hidden" aria-labelledby="requestTitle">
+          <nav class="product-stepper" aria-label="体验进度"><button type="button" data-destination="home"><span>1</span>首页</button><i data-lucide="chevron-right" aria-hidden="true"></i><span aria-current="step"><span>2</span>发布需求</span><i data-lucide="chevron-right" aria-hidden="true"></i><span><span>3</span>匹配结果</span></nav>
+          <div class="product-flow-heading"><span class="product-eyebrow">发布需求 <span class="product-example-label">Demo</span></span><h1 id="requestTitle" tabindex="-1">你想和搭子聊些什么？</h1><p>一个具体的问题，比一段完美的自我介绍更有用。</p></div>
+          <div class="product-request-layout"><form id="productRequestForm" class="product-request-form" novalidate>
+            <fieldset><legend>想了解的方向 <span>必选</span></legend><div id="productDirections" class="product-directions" role="group" aria-label="想了解的方向"></div></fieldset>
+            <div class="product-field"><label for="productQuestion">我想请教的问题 <span>必填</span></label><textarea id="productQuestion" name="question" rows="3" maxlength="600" placeholder="例如：第一次做需求评审，实习生应该准备什么？" aria-describedby="productQuestionError productQuestionCount"></textarea><div class="product-field-meta"><span id="productQuestionError" class="product-inline-error" role="alert"></span><span id="productQuestionCount">0 / 600</span></div></div>
+            <fieldset><legend>想聊的话题 <span>可多选</span></legend><div id="productTopics" class="product-topics" role="group" aria-label="想聊的话题"></div></fieldset>
+            <div class="product-field"><label for="productExperience">我做过的项目 <span>选填</span></label><textarea id="productExperience" name="experience" rows="2" maxlength="1200" placeholder="课程项目、个人作品、实习经历，都可以。"></textarea></div>
+            <div class="product-field product-city-field"><label for="productCity">所在城市 <span>选填</span></label><div class="product-input-icon"><i data-lucide="map-pin" aria-hidden="true"></i><input id="productCity" name="city" maxlength="40" placeholder="例如：上海"></div></div>
+            <div class="product-form-submit"><span><i data-lucide="flask-conical" aria-hidden="true"></i>本次为 Demo 体验，需求不会公开发布。</span><button type="submit" id="productMatchSubmit" class="product-button">看看匹配结果<i data-lucide="arrow-right" aria-hidden="true"></i></button></div>
+          </form><aside class="product-request-aside"><span class="product-eyebrow">还没想好？</span><h2>从一个小问题开始。</h2><div class="product-example-list"><button type="button" data-product-scenario="product"><i data-lucide="layers" aria-hidden="true"></i><span>产品实习的第一次需求评审</span><i data-lucide="arrow-up-right" aria-hidden="true"></i></button><button type="button" data-product-scenario="engineering"><i data-lucide="code-2" aria-hidden="true"></i><span>前端项目从开发到上线</span><i data-lucide="arrow-up-right" aria-hidden="true"></i></button><button type="button" data-product-scenario="growth"><i data-lucide="chart-no-axes-combined" aria-hidden="true"></i><span>从 SQL 分析到增长实验</span><i data-lucide="arrow-up-right" aria-hidden="true"></i></button></div><div class="product-aside-note"><i data-lucide="messages-square" aria-hidden="true"></i><h3>把问题问具体一点。</h3><p>说说你现在在哪一步，最想听到哪段经历。你不必先成为专家。</p></div></aside></div>
+        </section>
+
+        <section id="demoResultsView" class="product-view product-flow is-hidden" aria-labelledby="demoResultsTitle">
+          <nav class="product-stepper" aria-label="体验进度"><button type="button" data-destination="home"><span>1</span>首页</button><i data-lucide="chevron-right" aria-hidden="true"></i><button type="button" data-destination="request"><span>2</span>发布需求</button><i data-lucide="chevron-right" aria-hidden="true"></i><span aria-current="step"><span>3</span>匹配结果</span></nav>
+          <div class="product-flow-heading product-results-heading"><div><span class="product-eyebrow">从经历里，找到共同话题 <span class="product-example-label">Demo</span></span><h1 id="demoResultsTitle" tabindex="-1">这些搭子，值得聊聊。</h1><p id="demoResultsSubtitle">先看看 TA 的项目，再决定第一句怎么说。</p></div><button type="button" class="product-button product-button-outline product-button-small" data-destination="request"><i data-lucide="sliders-horizontal" aria-hidden="true"></i>调整需求</button></div>
+          <div id="productDemandSummary" class="product-demand-summary"></div>
+          <div id="productMatchStatus" class="product-match-status" role="status" aria-live="polite"></div>
+          <div id="productMatchResults" class="product-results-grid"></div>
+          <div id="productResultActions" class="product-result-actions"><span><i data-lucide="flask-conical" aria-hidden="true"></i>以上为示例人物与匹配理由，约聊仅供体验。</span><button type="button" class="product-text-action" id="productRematch"><i data-lucide="refresh-cw" aria-hidden="true"></i>重新匹配</button></div>
+          <div class="product-real-match"><div><span class="product-eyebrow">把这个问题，带给真实的人</span><h2>准备好认识你的实习搭子了吗？</h2><p>按本次需求查找真人，查看资料时再验证邮箱。</p></div><button type="button" id="productRealMatch" class="product-button">用这份需求找真人<i data-lucide="arrow-up-right" aria-hidden="true"></i></button></div>
+        </section>
+
         <section id="jobsView" class="jobs-workspace is-hidden" data-mode="discover" aria-labelledby="jobsTitle">
           <div class="jobs-intro">
             <div><h1 id="jobsTitle">发现实习</h1><p id="jobsSubtitle">字节跳动公开招聘，可按实习、校招和社招筛选。</p></div>
@@ -71,7 +123,7 @@
           <dialog id="jobDialog" class="job-dialog" aria-labelledby="jobDetailTitle"></dialog>
           <div class="jobs-endnote"><span>岗位来自字节跳动招聘官网 · 申请以原站为准</span><button type="button" id="bottomCommunity">去找愿意分享的人<i data-lucide="arrow-up-right"></i></button></div>
         </section>
-        <section id="communityGuest" class="talk-workspace" aria-labelledby="communityGuestTitle">
+        <section id="communityGuest" class="talk-workspace is-hidden" aria-labelledby="communityGuestTitle">
           <div id="sharedQuestion"></div>
           <div class="match-entry plaza-intro">
             <div class="match-prompt"><span class="match-kicker"><i data-lucide="users-round" aria-hidden="true"></i>一对一经验交流</span>
@@ -365,6 +417,7 @@
     </dialog>
 
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <dialog id="productPersonDialog" class="product-person-dialog" aria-labelledby="productPersonTitle"><button type="button" id="productPersonClose" class="product-icon-button" aria-label="关闭资料" title="关闭资料"><i data-lucide="x" aria-hidden="true"></i></button><div id="productPersonContent"></div></dialog>
     <dialog id="chatDialog" class="chat-dialog" aria-labelledby="chatTitle">
       <header class="chat-head"><div><small>一对一 · 站内交流</small><h2 id="chatTitle">搭子对话</h2></div>
         <button type="button" id="chatClose" class="icon-command" aria-label="关闭对话"><i data-lucide="x"></i></button></header>
@@ -383,5 +436,7 @@
     <script src="assets/partners.js?v=20261204.9"></script>
     <script src="assets/match-preview.js?v=20261204.9"></script>
     <script src="jobs.js?v=20261204.9"></script>
+    <script src="assets/demo-data.js?v=20261211.1"></script>
+    <script src="assets/product.js?v=20261211.1"></script>
   </body>
 </html>

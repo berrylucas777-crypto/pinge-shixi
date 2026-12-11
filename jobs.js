@@ -16,14 +16,14 @@
   const pager = document.querySelector('#jobPager');
   const params = new URLSearchParams(location.search);
   const requestedView = params.get('view');
-  const firstView = params.has('job') ? 'discover' :
-    (['discover','talks','saved','matches'].includes(requestedView) ? requestedView : 'community');
+  const firstView = params.has('job') ? 'discover' : params.has('ask') ? 'community' : params.has('demo') ? 'request' :
+    (['home','request','demo-results','community','discover','talks','saved','matches'].includes(requestedView) ? requestedView : 'home');
   let requestedMatch = false;
   let destination = firstView, pendingAction = null, loaded = false, busy = false;
   let returnFocusId = null, scrollLock = null;
   let pendingExperience = null;
   const experienceDrafts = new Map();
-  const sharedJob = new URLSearchParams(location.search).get('job');
+  let sharedJob = new URLSearchParams(location.search).get('job');
   let sharedOpened = false;
   const esc = escapeHtml;
   const icon = name => `<i data-lucide="${name}" aria-hidden="true"></i>`;
@@ -59,7 +59,7 @@
   }
   function updateNav() {
     document.querySelectorAll('.workspace-nav [data-destination]').forEach(button => {
-      const section = destination === 'matches' ? 'community' : destination === 'saved' ? 'discover' : destination;
+      const section = ['request','demo-results'].includes(destination) ? 'home' : destination === 'matches' ? 'community' : destination === 'saved' ? 'discover' : destination;
       const active = button.dataset.destination === section;
       button.classList.toggle('is-active', active);
       if (active) button.setAttribute('aria-current','page'); else button.removeAttribute('aria-current');
@@ -355,17 +355,31 @@
   document.querySelector('#jobPrev').onclick=()=>changePage(Math.max(0, offset-pageSize));
   document.querySelector('#jobNext').onclick=()=>changePage(nextOffset);
   async function navigate(next, runMatch = false) {
+    window.PingoProduct?.hide();
+    const restoring = window.PingoProduct?.restoringHistory();
+    if (restoring) {
+      const restored = new URLSearchParams(location.search);
+      sharedJob = restored.get('job'); sharedOpened = false;
+      window.PingoTalk.restoreSharedQuestion(restored.get('ask'));
+    }
     if (next !== 'matches') requestedMatch = false;
     else if (runMatch) requestedMatch = true;
-    if (next !== destination) {
+    const changing = next !== destination;
+    if (changing) {
       clearTimeout(searchTimer); ++generation; offset=0; loaded=false; linked=null;
+    }
+    if (!restoring && (changing || next === 'community' && !new URLSearchParams(location.search).has('ask'))) {
       const url = new URL(location.href);
       url.searchParams.delete('job');
       url.searchParams.delete('ask');
       url.searchParams.delete('people');
-      if (next === 'community') url.searchParams.delete('view');
+      url.searchParams.delete('demo');
+      if (next === 'home') url.searchParams.delete('view');
       else url.searchParams.set('view', next);
-      history.replaceState(null, '', url);
+      if (url.href !== location.href) {
+        if (changing) history.pushState(null, '', url);
+        else history.replaceState(null, '', url);
+      }
     }
     const preserveView = next === destination && !view.classList.contains('is-hidden');
     if (next !== destination && next !== 'community') {
@@ -376,6 +390,11 @@
       document.querySelectorAll('[data-stage]').forEach(b=>b.classList.toggle('is-active',b.dataset.stage==='all'));
     }
     destination=next; updateNav();
+    if (['home','request','demo-results'].includes(next)) {
+      hideAllViews();
+      window.PingoProduct.show(next);
+      return;
+    }
     if (next === 'community' || next === 'talks' || next === 'matches') {
       hideAllViews();
       document.querySelector('.site-shell').scrollTop = 0;
@@ -412,7 +431,7 @@
         if (destination !== next) return;
         linked=item; selected=item.id; returnFocusId=item.id;
         render(); openDetail();
-        const intent = params.get('people');
+        const intent = new URLSearchParams(location.search).get('people');
         if (['prepare','consult'].includes(intent)) detail.querySelector('[data-purpose="' + intent + '"]')?.click();
       } catch (error) { showToast(error.message); }
     }
