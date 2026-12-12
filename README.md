@@ -50,6 +50,8 @@ RUN_BROWSER_TESTS=1 BROWSER_SCREENSHOT_DIR=outputs/browser .venv/bin/python -m p
 
 ### 独立公网 Demo 发布
 
+已发布的独立体验地址：[拼个实习产品 Demo](https://yutian11-code.github.io/pinge-shixi-demo/)。[直接打开预填场景](https://yutian11-code.github.io/pinge-shixi-demo/?demo=1)。无需登录即可体验首页、发布需求、匹配结果、人物详情与约聊演示；不依赖本地电脑运行。原正式站继续使用 `https://shixi.seu-link.fit/`。
+
 `deploy/build_demo_site.py` 从 `dev/local-development` 提取首页、发布需求与匹配结果，生成可以独立托管的静态 Demo。演示邀请与草稿只保存在当前标签页；公开站点不调用账号、聊天和匹配 API。真实服务按钮打开原正式站。
 
 ```bash
