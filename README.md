@@ -48,6 +48,20 @@ RUN_BROWSER_TESTS=1 BROWSER_SCREENSHOT_DIR=outputs/browser .venv/bin/python -m p
 
 ## 本地运行
 
+### 独立公网 Demo 发布
+
+`deploy/build_demo_site.py` 从 `dev/local-development` 提取首页、发布需求与匹配结果，生成可以独立托管的静态 Demo。演示邀请与草稿只保存在当前标签页；公开站点不调用账号、聊天和匹配 API。真实服务按钮打开原正式站。
+
+```bash
+.venv/bin/python -m pip install -r deploy/requirements-demo.txt
+.venv/bin/python deploy/build_demo_site.py --site-url https://yutian11-code.github.io/pinge-shixi-demo/
+RUN_BROWSER_TESTS=1 .venv/bin/python -m pytest -q tests/test_demo_site.py
+```
+
+输出位于 `outputs/demo-site/`，只包含允许公开的 HTML、CSS、JavaScript 与图片，另有 `release.json` 标明来源分支、提交与文件校验值。发布产物由独立仓库 `yutian11-code/pinge-shixi-demo` 的 `gh-pages` 分支托管，原仓库的 `main`、Pages 来源和正式服务器保持不变。
+
+### 本地服务
+
 ```bash
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
